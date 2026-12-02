@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds docs/Prize_Crew_Game_Design.pdf (the game design document).
+"""Builds docs/Hulljack_Game_Design.pdf (the game design document).
 
 Usage: python3 tools/build_design_doc.py      (run from the project root)
 Needs: reportlab
@@ -17,11 +17,11 @@ from reportlab.platypus.flowables import Flowable
 from reportlab.platypus.tableofcontents import TableOfContents
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-OUT = os.path.join(ROOT, "docs", "Prize_Crew_Game_Design.pdf")
+OUT = os.path.join(ROOT, "docs", "Hulljack_Game_Design.pdf")
 IMG = os.path.join(ROOT, "docs", "img")
 
-TITLE = "PRIZE CREW"
-VERSION = "Draft 0.2  ·  2 December 2026"
+TITLE = "HULLJACK"
+VERSION = "Draft 0.3  ·  2 December 2026"
 
 NAVY = colors.HexColor("#0b1720")
 DEEP = colors.HexColor("#102a33")
@@ -283,7 +283,7 @@ class Doc(BaseDocTemplate):
     def __init__(self, filename):
         super().__init__(filename, pagesize=letter, leftMargin=MARGIN, rightMargin=MARGIN,
                          topMargin=0.85 * inch, bottomMargin=0.85 * inch,
-                         title="Prize Crew (working title): Game Design Document",
+                         title="Hulljack (working title): Game Design Document",
                          author="Design draft", subject="Features and functionality")
         frame = Frame(MARGIN, 0.8 * inch, CONTENT_W, H - 1.6 * inch, id="f", leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
         self.addPageTemplates([
@@ -315,7 +315,7 @@ def build():
 
     # 1 ------------------------------------------------------------
     st += H1("1. The game on one page", "Overview")
-    st.append(P("<b>Prize Crew</b> is a first-person co-op extraction shooter set in a pitch-black ocean trench. "
+    st.append(P("<b>Hulljack</b> is a first-person co-op extraction shooter set in a pitch-black ocean trench. "
                 "Crews of one to four take a submarine they own out of a drydock, find their way by sonar, dive onto wrecks for loot, "
                 "and fight or board rival crews. Whatever you get to an extraction buoy you keep, and that includes an enemy "
                 "submarine if you can take it and sail it home.", "lead"))
@@ -342,7 +342,7 @@ def build():
     st.append(P("Crewed-ship co-op, extraction looting and boarding each exist in other games. The combination here is new: "
                 "the vehicle is the thing at stake, stealth is built on sound instead of sight, and the fight happens both between hulls and inside them. "
                 "The closest references are the space game <i>Marauders</i>, which also lets players board and steal ships, and <i>Barotrauma</i>, a co-op submarine crew game."))
-    st.append(P("<b>About the name.</b> A prize crew is the naval term for the sailors put aboard a captured ship to sail it home, which is the signature move of this game."))
+    st.append(P("<b>About the name.</b> Hulljack is hull plus hijack: boarding another crew's submarine and sailing it home, which is the signature move of this game."))
 
     # 2 ------------------------------------------------------------
     st += H1("2. The core loop", "Structure")
@@ -961,14 +961,14 @@ def build():
         ["Too few players online (release 2)", "A contested raid needs four to six crews at once. Extraction games die when queues are empty.",
          "Release 1 needs only you and your friends, and builds the audience first."],
         ["Snowballing (release 2)", "Strong crews take the best boats and become stronger.", "Lopsided classes, hot-hull rule, stolen boats arrive damaged, separate queues."],
-        ["The name", "Prize Crew has only had a web search. It has not been checked against trademarks or the Steam store.",
+        ["The name", "Hulljack has only had a web search. It has not been checked against trademarks or the Steam store.",
          "Check Steam, the trademark register and the web address before any public page."],
     ], [1.2, 2.1, 2.2]))
     st.append(H2("Decisions"))
     st.append(table([
         ["Decision", "Position", "Status"],
         ["Release order", "Co-op against AI crews first, then crews against crews", "<b>Decided</b>"],
-        ["Name", "Prize Crew", "<b>Chosen</b> as working title; legal check to do"],
+        ["Name", "Hulljack", "<b>Chosen</b>; legal check to do"],
         ["Co-op money and boats", "Cargo money split equally; a stolen boat goes to whoever holds its helm at extraction (section 16)", "Proposed; needs your approval"],
         ["Bringing back the dead", "Once per raid at the med station, co-op only", "Proposed; needs your approval"],
         ["Business model", "One-time purchase, no pay-to-win", "Recommended; open"],
