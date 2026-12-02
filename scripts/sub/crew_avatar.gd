@@ -3,12 +3,6 @@ extends Node3D
 ## Another player seen inside the boat: a character model that follows the
 ## position, facing and activity their copy of the game reports.
 
-const MODELS: Array[String] = [
-	"res://assets/characters/player.glb",
-	"res://assets/characters/civ_3.glb",
-	"res://assets/characters/civ_4.glb",
-	"res://assets/characters/civ_1.glb",
-]
 ## Activity codes sent over the network.
 enum Act { IDLE, WALK, RUN, HELM, WORK }
 
@@ -22,10 +16,9 @@ var _snapped := false
 
 static func create(index: int, crew_name: String) -> CrewAvatar:
 	var a := CrewAvatar.new()
-	a.body = Humanoid.create(MODELS[index % MODELS.size()])
-	a.add_child(a.body)
 	# Crew are seen in their dive suits: faces stay hidden, lamps off aboard.
-	DiverSuit.dress(a.body, false)
+	a.body = DiverSuit.spawn(false)["body"]
+	a.add_child(a.body)
 	a.label = Label3D.new()
 	a.label.text = crew_name
 	a.label.font_size = 40

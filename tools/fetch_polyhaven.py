@@ -27,6 +27,8 @@ TEXTURES = {
     "painted_metal_shutter": "1k",
     "concrete_wall_008": "1k",
     "dirty_concrete": "1k",
+    "rough_linen": "1k",
+    "brown_leather": "1k",
 }
 TEXTURE_MAPS = ["Diffuse", "nor_gl", "arm"]
 

@@ -34,7 +34,9 @@ func _ready() -> void:
 	if shot == "vault":
 		_build_vault()
 	elif shot == "suit_plain":
-		_build_suit_plain()
+		_build_suit_plain([["idle", 0.4, Vector3(0, 0, 1)], ["idle", 0.4, Vector3(0.75, 0, 1)], ["idle", 0.4, Vector3(-0.2, 0, -1)]])
+	elif shot == "suit_poses":
+		_build_suit_plain([["walk", 0.3, Vector3(0.9, 0, 1)], ["interact", 0.9, Vector3(-0.5, 0, 1)], ["jog", 0.25, Vector3(1, 0, 0.25)]])
 	else:
 		_build_airlock()
 
@@ -254,10 +256,10 @@ func _build_airlock() -> void:
 	add_child(water)
 
 	# The diver.
-	var diver := Humanoid.create("res://assets/characters/player.glb")
+	var suit := DiverSuit.spawn(true)
+	var diver: Humanoid = suit["body"]
 	diver.position = Vector3(0.0, 0.0, -1.5)
 	add_child(diver)
-	var suit := DiverSuit.dress(diver, true)
 	for lamp in suit["lamps"]:
 		(lamp as SpotLight3D).light_energy = 2.5
 		(lamp as SpotLight3D).light_volumetric_fog_energy = 0.35
@@ -298,7 +300,7 @@ func _build_airlock() -> void:
 
 ## The dive suit with nothing around it: flat studio light, no fog, shown
 ## from the front, three-quarter and back.
-func _build_suit_plain() -> void:
+func _build_suit_plain(poses: Array) -> void:
 	env = Environment.new()
 	env.background_mode = Environment.BG_COLOR
 	env.background_color = Color(0.2, 0.22, 0.24)
@@ -308,6 +310,16 @@ func _build_suit_plain() -> void:
 	env.tonemap_mode = Environment.TONE_MAPPER_AGX
 	env.tonemap_exposure = 1.15
 	env.ssao_enabled = true
+	# A plain overcast sky, used only for reflections, so metal has something to mirror.
+	var sky_mat := ProceduralSkyMaterial.new()
+	sky_mat.sky_top_color = Color(0.62, 0.66, 0.7)
+	sky_mat.sky_horizon_color = Color(0.5, 0.52, 0.54)
+	sky_mat.ground_bottom_color = Color(0.16, 0.17, 0.18)
+	sky_mat.ground_horizon_color = Color(0.4, 0.42, 0.44)
+	sky_mat.sun_angle_max = 0.0
+	env.sky = Sky.new()
+	env.sky.sky_material = sky_mat
+	env.reflected_light_source = Environment.REFLECTION_SOURCE_SKY
 	var we := WorldEnvironment.new()
 	we.environment = env
 	add_child(we)
@@ -323,18 +335,17 @@ func _build_suit_plain() -> void:
 	var floor_mesh := PlaneMesh.new()
 	floor_mesh.size = Vector2(30, 30)
 	_mesh(floor_mesh, Mats.solid(Color(0.26, 0.28, 0.3), 0.9), Transform3D.IDENTITY)
-	var views := [[-1.7, Vector3(0, 0, 1)], [0.0, Vector3(0.75, 0, 1)], [1.7, Vector3(-0.2, 0, -1)]]
-	for v in views:
-		var diver := Humanoid.create("res://assets/characters/player.glb")
-		diver.position = Vector3(v[0], 0, 0)
-		diver.face(v[1])
+	for i in poses.size():
+		var diver: Humanoid = DiverSuit.spawn(false)["body"]
+		diver.position = Vector3((i - 1) * 1.2, 0, 0)
+		diver.face(poses[i][2])
 		add_child(diver)
-		DiverSuit.dress(diver, false)
-		diver.play("idle")
-		diver.seek(0.4)
+		diver.play(poses[i][0])
+		diver.seek(poses[i][1])
+		diver.anim.pause()
 	cam.fov = 34.0
-	cam.position = Vector3(0, 1.25, 7.4)
-	cam.look_at(Vector3(0, 0.98, 0))
+	cam.position = Vector3(0, 1.2, 5.1)
+	cam.look_at(Vector3(0, 1.0, 0))
 
 
 # ------------------------------------------------------------------ the vault door and its drone

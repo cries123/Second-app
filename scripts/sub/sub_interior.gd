@@ -598,11 +598,10 @@ func _dress_dive_bay() -> void:
 	_sign("SECURE", "GEAR", Vector3(-0.9, 2.12, Z_BH2 + 0.165), 0.0, false)
 	_sign("DANGER", "KEEP CLEAR OF POOL", Vector3(-1.35, 1.75, Z_STERN - 0.012), 180.0, true)
 	# A spare suit standing ready in the corner.
-	var spare := Humanoid.create("res://assets/characters/player.glb")
+	var spare: Humanoid = DiverSuit.spawn(false)["body"]
 	spare.position = Vector3(-1.72, 0.0, 10.55)
 	spare.face(Vector3(0.7, 0, -1.0))
 	add_child(spare)
-	DiverSuit.dress(spare, false)
 	spare.play("idle_subtle")
 
 
