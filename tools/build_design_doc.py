@@ -21,7 +21,7 @@ OUT = os.path.join(ROOT, "docs", "Hulljack_Game_Design.pdf")
 IMG = os.path.join(ROOT, "docs", "img")
 
 TITLE = "HULLJACK"
-VERSION = "Draft 0.3  ·  2 December 2026"
+VERSION = "Draft 0.4  ·  2 December 2026"
 
 NAVY = colors.HexColor("#0b1720")
 DEEP = colors.HexColor("#102a33")
@@ -244,7 +244,7 @@ def on_cover(c, doc):
     c.drawString(MARGIN, 252, TITLE)
     c.setFont("Helvetica", 15)
     c.setFillColor(colors.HexColor("#9fd9cd"))
-    c.drawString(MARGIN, 224, "working title")
+    c.drawString(MARGIN, 224, "co-op underwater extraction")
     c.setFillColor(colors.white)
     c.setFont("Helvetica-Bold", 17)
     c.drawString(MARGIN, 178, "Game Design Document")
@@ -274,7 +274,7 @@ def on_page(c, doc):
     c.setFillColor(GREY)
     c.drawRightString(W - MARGIN, H - 0.5 * inch, "Game Design Document  ·  " + VERSION)
     c.line(MARGIN, 0.62 * inch, W - MARGIN, 0.62 * inch)
-    c.drawString(MARGIN, 0.45 * inch, "Working title. Numbers are starting values to be tuned in playtests.")
+    c.drawString(MARGIN, 0.45 * inch, "Numbers are starting values to be tuned in playtests.")
     c.drawRightString(W - MARGIN, 0.45 * inch, "Page %d" % doc.page)
     c.restoreState()
 
@@ -283,7 +283,7 @@ class Doc(BaseDocTemplate):
     def __init__(self, filename):
         super().__init__(filename, pagesize=letter, leftMargin=MARGIN, rightMargin=MARGIN,
                          topMargin=0.85 * inch, bottomMargin=0.85 * inch,
-                         title="Hulljack (working title): Game Design Document",
+                         title="Hulljack: Game Design Document",
                          author="Design draft", subject="Features and functionality")
         frame = Frame(MARGIN, 0.8 * inch, CONTENT_W, H - 1.6 * inch, id="f", leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
         self.addPageTemplates([
@@ -315,6 +315,10 @@ def build():
 
     # 1 ------------------------------------------------------------
     st += H1("1. The game on one page", "Overview")
+    st.append(callout("What changed in draft 0.4",
+                      "<b>Insurance</b> now pays out after a three-hour real-time wait (section 13). "
+                      "<b>The helm</b> gets a windshield in the same view as its instruments, and controllable headlights (section 5). "
+                      "<b>Accessibility:</b> a decibel meter and directional vibration indicators show the noise that players would otherwise have to hear (section 6)."))
     st.append(P("<b>Hulljack</b> is a first-person co-op extraction shooter set in a pitch-black ocean trench. "
                 "Crews of one to four take a submarine they own out of a drydock, find their way by sonar, dive onto wrecks for loot, "
                 "and fight or board rival crews. Whatever you get to an extraction buoy you keep, and that includes an enemy "
@@ -333,7 +337,7 @@ def build():
     st.append(H2("Design pillars"))
     st += B([
         "<b>The boat is your character.</b> You own it, name it, upgrade it, crew it, and can lose it. Progress lives in the hangar, not in a skill tree.",
-        "<b>Sound is sight.</b> The ocean is black. You see by sonar, and using it tells everyone where you are. Every decision trades information for exposure.",
+        "<b>Sound is sight.</b> The ocean is black beyond the short reach of your headlights. You see by sonar, and using it tells everyone where you are. Every decision trades information for exposure.",
         "<b>Every fight has a prize.</b> Sinking a rival wastes the prize. The best outcome of combat is their boat in your drydock, so fights push toward crippling and boarding.",
         "<b>Jobs, not classes.</b> Nobody picks a role in a menu. The helm, sonar, weapons, engineering and dive bay are places in the boat, and whoever stands there does that job.",
         "<b>Dark, close and practical.</b> Tight steel corridors, red emergency light, water coming in. Fear comes from the situation, not from scripted scares.",
@@ -430,7 +434,7 @@ def build():
                 "means being in the right room. A full crew covers every station at once; a small crew has to move between them."))
     st.append(table([
         ["Station", "Controls", "Why it matters"],
-        ["Helm", "Engine order, rudder, depth and ballast, docking, silent running", "Where the boat goes and how loud it is"],
+        ["Helm", "Engine order, rudder, depth and ballast, docking, silent running, headlights", "Where the boat goes and how loud it is"],
         ["Sonar", "Active ping, passive listening, classifying and marking contacts, the chart", "The crew's only eyes"],
         ["Weapons", "Loading tubes, firing and wire-guiding torpedoes, decoys, the deck turret on Tier 3", "Crippling targets and defending the boat"],
         ["Engineering", "Power routing, pumps, battery and engines, repairs to systems", "Keeps a damaged boat alive and moving"],
@@ -446,6 +450,14 @@ def build():
         "<b>Cargo weight:</b> a full hold makes the boat slower to turn and slightly louder, so a rich boat is an easier target.",
         "<b>Lighting:</b> white for normal running, red for silent running, and emergency strobes when the hull is breached.",
     ])
+    st.append(H2("The helm: windshield and instruments in one view"))
+    st += B([
+        "The helm seat faces a forward windshield. The sonar scope and the main instruments sit directly below and beside it, so the pilot sees the water ahead and the instruments in the same field of view without turning the camera.",
+        "<b>Headlights</b> are switched from the helm. They light a short stretch of water ahead, roughly 30 to 40 metres, enough to avoid rock at low speed and to recognise wreckage. They do not replace sonar: at cruising speed an obstacle appears in the lights too late to avoid.",
+        "Each class has its own forward view (proposed): a bubble canopy on the Sardine, a narrow armoured windshield on the Mako, a wide bridge window on the Leviathan.",
+        "<b>Proposed rule:</b> headlights can be seen. A lit boat is visible by eye to divers and other boats at close range, so running dark is part of running silent. Lights switch off automatically when silent running is ordered and can be turned back on by hand.",
+    ])
+    st.append(P("The design intent is a smoother drive: the pilot no longer snaps between a wall of instruments and a window, and every reading stays on in-world equipment."))
     st.append(figure_pair("prototype_control.jpg", "prototype_helm.jpg",
                           "From the current prototype: the control room, and the sonar helm showing rocks, a wreck, the rival and the range at which the boat can be heard."))
 
@@ -480,7 +492,19 @@ def build():
         "Park in a vent field and let its noise cover you.",
         "Launch a decoy: a noisemaker that sounds like a boat and draws torpedoes and attention.",
         "Let someone else ping. Their ping shows you the trench and only gives them away.",
+        "Switch off the headlights when another boat or divers may be near.",
     ])
+    st.append(H2("Seeing the noise: accessibility"))
+    st.append(P("Stealth is built on sound, so everything a player needs to hear is also shown. These aids are part of the boat for every player, not an option hidden in a menu."))
+    st.append(table([
+        ["Aid", "Where", "What it shows"],
+        ["Decibel meter", "Helm and engineering consoles", "The boat's own noise output right now, as a gauge and a number, with the range at which it can be heard. Rises visibly with engine speed, pumps, the winch and each ping."],
+        ["Directional vibration indicators", "A ring of warning lights on the helm console, plus a faint edge-of-screen marker for crew away from it", "The direction of very loud, nearby events: an emergency blow, a breaching charge, a torpedo impact, a cutter working on your own hull."],
+        ["Sound captions (proposed)", "On-screen text, switchable", "Short labels for important sounds with a direction, such as a pump starting or footsteps on the deck above."],
+    ], [1.3, 1.7, 2.5]))
+    st.append(callout("The fairness rule",
+                      "The indicators show only what a hearing player would notice by ear at that moment: loud, close events and the boat's own noise. "
+                      "They never reveal quiet contacts or exact range. Finding those is still the sonar operator's job."))
     st.append(H2("The sonar operator's job"))
     st.append(P("A new contact starts as <i>unknown</i>. Holding it on the scope classifies it over a few seconds: wildlife, wreck, torpedo, or a boat and its class. "
                 "The operator can mark contacts so the helm and weapons consoles show them. A skilled operator can tell a Tier 1 from a Tier 3 by sound alone, before anyone pings."))
@@ -647,8 +671,8 @@ def build():
         ["Extract in your own boat", "Kept", "Kept", "Kept"],
         ["Extract in a stolen boat, yours left behind", "Yours lost; the stolen boat kept", "The stolen hold is kept", "Kept"],
         ["You die, your crew extracts", "Kept", "Kept", "Lost, unless a crewmate brought your body aboard"],
-        ["Whole crew dies or the boat sinks", "Lost (insurance may pay)", "Lost", "Lost, except the secure case"],
-        ["Still in the trench when the surge hits", "Lost (insurance may pay)", "Lost", "Lost, except the secure case"],
+        ["Whole crew dies or the boat sinks", "Lost (insurance pays out after three hours)", "Lost", "Lost, except the secure case"],
+        ["Still in the trench when the surge hits", "Lost (insurance pays out after three hours)", "Lost", "Lost, except the secure case"],
     ], [1.9, 1.3, 1.1, 1.5]))
 
     # 13 -----------------------------------------------------------
@@ -680,13 +704,18 @@ def build():
     ], [2.75, 2.75], bold_first=False))
     st.append(H2("Insurance"))
     st += B([
-        "<b>Hull insurance:</b> pay a premium before the raid. If the boat is lost, you receive a payout worth part of its value after a delay. You do not get the boat back, and installed upgrades are only partly covered.",
-        "<b>Gear insurance:</b> insured items that nobody extracts with are returned after a delay. If another player takes them out, they are gone.",
+        "<b>Premium before every dive.</b> Insuring a hull is a choice made, and paid for, each time it launches.",
+        "<b>Three-hour recovery timer.</b> If an insured boat is lost, nothing comes back at once. The claim sits on a three-hour real-time timer, which keeps running while the player is offline.",
+        "<b>What comes back.</b> When the timer ends the owner collects a replacement hull of the same class, or its value in credits. Proposed: the owner chooses which when collecting, and installed upgrades are only partly covered.",
+        "<b>Any insured loss counts:</b> sunk, stolen, or left in the trench at the surge.",
+        "<b>Meanwhile, the loaner.</b> The free Tier 1 Sardine is always available, so the wait is spent back in the trench rebuilding, not locked out.",
+        "<b>Gear insurance:</b> insured items that nobody extracts with are returned on the same timer. If someone else takes them out, they are gone.",
         "<b>Not insurable:</b> cargo, and a stolen boat during its first two raids.",
     ])
     st.append(callout("Managing gear fear",
                       "Losing a boat has to hurt, or stealing one means nothing. It must not hurt so much that players stop launching. "
-                      "The free loaner, partial insurance and cheap Tier 1 boats are the three valves for tuning that. This balance is the biggest design risk in the game (section 23).", AMBER))
+                      "The three-hour timer keeps the loss severe while guaranteeing that something comes back, and the loaner gives the player a reason to keep playing during the wait. "
+                      "This balance is still the biggest design risk in the game (section 23).", AMBER))
 
     # 14 -----------------------------------------------------------
     st += H1("14. Submarine classes and upgrades", "The fleet")
@@ -832,6 +861,7 @@ def build():
     st += B([
         "Almost everything is on in-world screens: the sonar scope, the damage panel, the cargo manifest.",
         "On-screen overlays are limited to health, air, a short prompt for the thing you are looking at, and the raid clock.",
+"The decibel meter and directional vibration indicators (section 6) put the game's sound cues on screen for players who are hard of hearing or playing somewhere noisy.",
         "Full keyboard and mouse and gamepad support; text and colour choices that work for colour-blind players.",
     ])
 
@@ -851,7 +881,8 @@ def build():
     st += B([
         "<b>Engine:</b> Godot 4, as used by the prototype. It handles the lighting, fog and reflections this look depends on.",
         "<b>Boats as rooms:</b> each submarine interior is simulated as its own stationary space, while the ocean tracks where the boats are. "
-        "This avoids the hardest problem in vehicle games, players walking around inside a fast-moving object, and is how the prototype already works.",
+        "This avoids the hardest problem in vehicle games, players walking around inside a fast-moving object, and is how the prototype already works. "
+        "The view through the windshield is the ocean drawn around that room, which means the trench must exist as a full 3D scene; the prototype's ocean is still a flat chart.",
         "<b>Networking for co-op:</b> one player's computer hosts the raid and friends join by Steam invite. The host's game decides what happens, which is fine among friends and needs no paid servers.",
         "<b>Networking for contested play:</b> dedicated servers that decide every outcome, so players cannot cheat by editing their own game.",
         "<b>Built in from the start:</b> multiplayer is the next thing added to the prototype, before more features. Every later feature has to work for several players, and adding that afterwards would mean rebuilding them.",
@@ -900,6 +931,10 @@ def build():
         ("Walkable submarine interior (control room, passage, dive bay)", "M0", "Built"),
         ("Helm: engine orders, rudder, docking", "M0", "Built"),
         ("Active and passive sonar on an in-world screen", "M0", "Built"),
+        ("Decibel meter on the helm and engineering consoles", "M1", "Partly: noise bar on the helm screen"),
+        ("Directional vibration indicators", "M1", "Not built"),
+        ("Helm windshield in the same view as the instruments", "M2", "Not built"),
+        ("Controllable headlights", "M2", "Not built"),
         ("Noise model and silent running with red lighting", "M0", "Built"),
         ("One rival boat: patrol, investigate, hunt", "M0", "Built (AI)"),
         ("Torpedoes that home on noise", "M0", "Built (rival only)"),
@@ -925,7 +960,7 @@ def build():
         ("Grid inventory and secure case", "M4", "Not built"),
         ("Traders, contracts, reputation", "M4", "Not built"),
         ("Three boat classes and upgrade lines", "M4", "Not built"),
-        ("Insurance and the loaner", "M4", "Not built"),
+        ("Insurance with the three-hour recovery timer; the loaner", "M4", "Not built"),
         ("Depth, ballast and depth bands", "M5", "Not built"),
         ("Diesel and electric drive with battery", "M5", "Not built"),
         ("Three major sites; raid clock and events", "M5", "One placeholder site list only"),
@@ -933,6 +968,7 @@ def build():
         ("Difficulty settings and scaling to crew size", "M5", "Not built"),
         ("Save data, settings, tutorial", "M5", "Basic save only"),
         ("Final sound and music", "M5", "Placeholder, untested by ear"),
+        ("Sound captions", "M5", "Not built"),
         ("Steam invites and cloud saves", "M5", "Not built"),
         ("Player crews against player crews", "R2", "Not built"),
         ("Dedicated servers, matchmaking, anti-cheat", "R2", "Not built"),
@@ -961,6 +997,8 @@ def build():
         ["Too few players online (release 2)", "A contested raid needs four to six crews at once. Extraction games die when queues are empty.",
          "Release 1 needs only you and your friends, and builds the audience first."],
         ["Snowballing (release 2)", "Strong crews take the best boats and become stronger.", "Lopsided classes, hot-hull rule, stolen boats arrive damaged, separate queues."],
+        ["Insurance side effects", "In co-op, saves live on the player's own computer, so the clock can be changed to skip the three-hour wait. In release 2, a stolen boat that is also replaced by insurance adds a boat to the economy every time.",
+         "Accept clock-skipping among friends; enforce the timer on servers in release 2. Replacement hulls come without full upgrades; revisit prices before release 2."],
         ["The name", "Hulljack has only had a web search. It has not been checked against trademarks or the Steam store.",
          "Check Steam, the trademark register and the web address before any public page."],
     ], [1.2, 2.1, 2.2]))
@@ -977,6 +1015,12 @@ def build():
         ["Wipes (release 2)", "Seasonal resets of hangars, or permanent progress", "Open; decide before release 2"],
         ["Player crews per raid (release 2)", "Start at four and raise it if raids feel empty", "Recommended; open"],
         ["Art budget", "Bought asset packs up to M4; revisit before release", "Recommended; open"],
+        ["Insurance recovery", "Premium each dive; a three-hour real-time timer before anything comes back", "<b>Decided</b>"],
+        ["What insurance returns", "Replacement hull or its value in credits, owner's choice; upgrades partly covered", "Proposed; needs your approval"],
+        ["Helm view", "Windshield and instruments in one field of view; controllable headlights", "<b>Decided</b>"],
+        ["Headlights can be seen", "Visible to others at close range; off automatically in silent running", "Proposed; needs your approval"],
+        ["Accessibility", "Decibel meter and directional vibration indicators for every player", "<b>Decided</b>"],
+        ["Sound captions", "Switchable on-screen labels for important sounds", "Proposed; needs your approval"],
     ], [1.35, 2.6, 1.55]))
 
     doc = Doc(OUT)
