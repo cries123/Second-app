@@ -212,7 +212,7 @@ func _build_environment() -> void:
 	env.volumetric_fog_density = 0.02
 	env.volumetric_fog_albedo = Color(0.8, 0.88, 0.95)
 	env.volumetric_fog_anisotropy = 0.5
-	env.volumetric_fog_length = 20.0
+	env.volumetric_fog_length = 72.0
 	env.volumetric_fog_ambient_inject = 0.0
 	env.volumetric_fog_gi_inject = 0.5
 	env.adjustment_enabled = true
@@ -1400,7 +1400,7 @@ func _setup_shot() -> void:
 			# A faint glow in the water beyond it, so its bulk reads as a shape.
 			var back := OmniLight3D.new()
 			back.light_color = Color(0.2, 0.75, 0.85)
-			back.light_energy = 5.0
+			back.light_energy = 2.2
 			back.omni_range = 70.0
 			back.omni_attenuation = 0.8
 			back.light_volumetric_fog_energy = 4.0
