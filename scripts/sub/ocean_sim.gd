@@ -532,5 +532,102 @@ func _step_passive(dt: float) -> void:
 			bearings.append({"angle": bearing_to(pos, t["pos"]), "strength": clampf(1.2 - td / 800.0, 0.3, 1.0), "kind": "torpedo", "age": 0.0})
 
 
+# ------------------------------------------------------------------ network state
+
+## Everything a crewmate's copy needs to draw the same picture. The world
+## layout itself is rebuilt from the seed, so only what changes is sent.
+func get_state() -> Dictionary:
+	var w: Array = []
+	for wr in wrecks:
+		w.append([wr["known"], wr["crates"]])
+	var tp: Array = []
+	for t in torpedoes:
+		tp.append([t["pos"], t["heading"], t["speed"]])
+	var pg: Array = []
+	for p in pings:
+		pg.append([p["origin"], p["radius"], p["owner"]])
+	var ct: Array = []
+	for c in contacts:
+		ct.append([c["id"], c["pos"], c["kind"], c["r"], c["age"], c["life"]])
+	var br: Array = []
+	for b in bearings:
+		br.append([b["angle"], b["strength"], b["kind"], b["age"]])
+	return {
+		"t": time, "pos": pos, "hd": heading, "sp": speed, "st": step_i, "rd": rudder, "si": silent,
+		"hull": hull, "fl": flood, "sv": salvaging, "dk": (docked["id"] if not docked.is_empty() else ""),
+		"cg": cargo, "pc": ping_cd, "sunk": sunk, "w": w,
+		"rv": [rival["pos"], rival["heading"], rival["speed"], rival["state"], rival["noise"]],
+		"tp": tp, "pg": pg, "ct": ct, "br": br, "log": log_lines,
+	}
+
+
+func set_state(d: Dictionary) -> void:
+	time = d["t"]
+	pos = d["pos"]
+	heading = d["hd"]
+	speed = d["sp"]
+	step_i = d["st"]
+	rudder = d["rd"]
+	silent = d["si"]
+	hull = d["hull"]
+	flood = d["fl"]
+	salvaging = d["sv"]
+	ping_cd = d["pc"]
+	sunk = d["sunk"]
+	cargo.assign(d["cg"])
+	log_lines.assign(d["log"])
+	var w: Array = d["w"]
+	for i in mini(w.size(), wrecks.size()):
+		wrecks[i]["known"] = w[i][0]
+		var crates: Array[int] = []
+		crates.assign(w[i][1])
+		wrecks[i]["crates"] = crates
+	var dk: String = d["dk"]
+	docked = {}
+	if dk == "buoy":
+		docked = {"id": "buoy", "name": "EXTRACTION BUOY", "pos": buoy}
+	elif dk != "":
+		for wr in wrecks:
+			if wr["id"] == dk:
+				docked = wr
+	var rv: Array = d["rv"]
+	rival["pos"] = rv[0]
+	rival["heading"] = rv[1]
+	rival["speed"] = rv[2]
+	rival["state"] = rv[3]
+	rival["noise"] = rv[4]
+	torpedoes.clear()
+	for t in d["tp"]:
+		torpedoes.append({"pos": t[0], "heading": t[1], "speed": t[2], "life": 1.0})
+	pings.clear()
+	for p in d["pg"]:
+		pings.append({"origin": p[0], "radius": p[1], "owner": p[2], "seen": {}})
+	contacts.clear()
+	for c in d["ct"]:
+		contacts.append({"id": c[0], "pos": c[1], "kind": c[2], "r": c[3], "label": "", "age": c[4], "life": c[5]})
+	bearings.clear()
+	for b in d["br"]:
+		bearings.append({"angle": b[0], "strength": b[1], "kind": b[2], "age": b[3]})
+
+
+## Keeps a crewmate's copy moving smoothly between updates from the host.
+## Only coasts things along; it never decides anything.
+func advance_visual(dt: float) -> void:
+	time += dt
+	ping_cd = maxf(0.0, ping_cd - dt)
+	if docked.is_empty() and not sunk:
+		pos += fwd(heading) * speed * dt
+	rival["pos"] = (rival["pos"] as Vector2) + fwd(rival["heading"]) * float(rival["speed"]) * dt
+	for t in torpedoes:
+		t["pos"] = (t["pos"] as Vector2) + fwd(t["heading"]) * float(t["speed"]) * dt
+	for p in pings:
+		p["radius"] += PING_SPEED * dt
+	pings = pings.filter(func(p: Dictionary) -> bool: return p["radius"] < PING_RANGE)
+	for c in contacts:
+		c["age"] += dt
+	for b in bearings:
+		b["age"] += dt
+
+
 func rival_state_name() -> String:
 	return ["PATROL", "INVESTIGATE", "HUNT"][rival["state"]]

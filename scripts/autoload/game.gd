@@ -12,7 +12,9 @@ enum State { MENU, PLAYING, PAUSED, BUSTED, WON }
 
 const DEBT_TOTAL := 25000
 const BAIL_COST := 400
-const SAVE_PATH := "user://save.json"
+## Save file. A different profile can be chosen with the launch argument
+## --profile=name, so two copies on one computer do not share progress.
+var SAVE_PATH := "user://save.json"
 
 const UPGRADES := {
 	"hands": {"name": "Quick Hands", "desc": "Empty registers faster", "costs": [1200, 3000]},
@@ -51,6 +53,11 @@ var hud: Node = null
 
 func _ready() -> void:
 	process_mode = Node.PROCESS_MODE_ALWAYS
+	for a in OS.get_cmdline_user_args():
+		if a.begins_with("--profile="):
+			var prof := a.substr(10).validate_filename()
+			if prof != "":
+				SAVE_PATH = "user://save_%s.json" % prof
 	_setup_input()
 	load_game()
 

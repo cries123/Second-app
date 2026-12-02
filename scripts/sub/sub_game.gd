@@ -3,8 +3,14 @@ extends Node3D
 ## navigate by sonar, dock at wrecks, winch crates up in the dive bay, weld
 ## breaches when a rival's torpedo finds you, and get the haul back to the buoy.
 ##
+## Co-op: one player hosts and owns the simulation; up to three friends join
+## and mirror it. Helm orders and work at the stations go to the host as
+## requests, and the host sends everyone the same picture back.
+##
 ## Run:        godot --path . res://game/sub.tscn
-## Stills:     ... -- --shot=control|helm|bay|flood|silent --out=/abs/file.png --frames=30
+## Host/join:  ... -- --host      |  ... -- --join=192.168.1.20
+##             (add --profile=name to run two copies on one computer)
+## Stills:     ... -- --shot=control|helm|bay|flood|silent|crew --out=/abs/file.png --frames=30
 ## Logic test: godot --headless --path . res://game/sub.tscn -- --selftest
 
 enum Mode { TITLE, WALK, HELM, PAUSED, SUNK }
@@ -13,6 +19,11 @@ const SALVAGE_TIME := 6.0
 const EXTRACT_TIME := 3.0
 const WELD_TIME := 3.5
 const REACH := 1.9
+const PORT := 24642
+const MAX_CREW := 4
+const SPAWNS: Array[Vector3] = [Vector3(0.0, 0.05, -2.9), Vector3(0.9, 0.05, -2.3), Vector3(-0.9, 0.05, -2.3), Vector3(0.6, 0.05, -0.9)]
+
+enum Net { SOLO, HOST, CLIENT }
 
 var mode: int = Mode.TITLE
 var interior: SubInterior
@@ -30,6 +41,23 @@ var holding := false
 ## Set when a press has just been used (e.g. to leave the helm) so the same
 ## press cannot trigger the next thing; cleared when the key is released.
 var interact_lock := false
+
+# Co-op. The host owns the simulation; everyone else mirrors it.
+var net_mode: int = Net.SOLO
+var world_seed := 7
+var crew := {}            # peer id -> {"index": int, "avatar": CrewAvatar or null}
+var helm_peer := 0        # who has the helm; 0 = nobody
+var working := {}         # peer id -> "salvage" | "extract" | "leak:<n>"
+var my_work := ""
+var my_rudder := 0.0
+var _sent_rudder := 0.0
+var _snap_t := 0.0
+var _pose_t := 0.0
+var _placed := false
+var _pending_events: Array[Dictionary] = []
+var lbl_net: Label
+var ip_edit: LineEdit
+var _nettest: SubNetTest
 
 # Damage control.
 var leaks: Array[Dictionary] = []
@@ -72,6 +100,10 @@ var _dot_tex: GradientTexture2D
 func _ready() -> void:
 	var selftest := false
 	var playtest := false
+	var want_host := false
+	var join_ip := ""
+	var port := PORT
+	var nettest := ""
 	for a in OS.get_cmdline_user_args():
 		if a.begins_with("--shot="):
 			shot = a.substr(7)
@@ -83,12 +115,26 @@ func _ready() -> void:
 			selftest = true
 		elif a == "--playtest":
 			playtest = true
+		elif a == "--host":
+			want_host = true
+		elif a.begins_with("--join="):
+			join_ip = a.substr(7)
+		elif a.begins_with("--port="):
+			port = int(a.substr(7))
+		elif a.begins_with("--nettest="):
+			nettest = a.substr(10)
 	if selftest:
 		var ok := SubSelfTest.run()
 		get_tree().quit(0 if ok else 1)
 		return
 	_setup_input()
-	sim = OceanSim.new(7)
+	multiplayer.peer_connected.connect(_on_peer_connected)
+	multiplayer.peer_disconnected.connect(_on_peer_disconnected)
+	multiplayer.connected_to_server.connect(_on_connected_to_server)
+	multiplayer.connection_failed.connect(_on_connection_failed)
+	multiplayer.server_disconnected.connect(_on_server_disconnected)
+	crew = {1: {"index": 0, "avatar": null}}
+	sim = OceanSim.new(world_seed)
 	_build_environment()
 	interior = SubInterior.new()
 	add_child(interior)
@@ -106,6 +152,13 @@ func _ready() -> void:
 		_setup_shot()
 	else:
 		_set_mode(Mode.TITLE)
+		if want_host:
+			host_game(port)
+		elif join_ip != "":
+			join_game(join_ip, port)
+	if nettest != "":
+		_nettest = SubNetTest.new()
+		_nettest.run(self, nettest)
 
 
 func _setup_input() -> void:
@@ -260,15 +313,43 @@ func _build_hud() -> void:
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(fade)
 
-	title_box = _overlay(root, "HULLJACK", "solo prototype",
-		"You are alone on a small salvage sub in a dark trench.\n\n"
+	title_box = _overlay(root, "HULLJACK", "co-op prototype",
+		"Crew a small salvage sub in a dark trench, alone or with up to three friends.\n\n"
 		+ "WASD move   ·   mouse look   ·   SHIFT hurry   ·   E use / hold\n"
 		+ "At the helm:  W/S engine   A/D rudder   SPACE ping   R silent running   F dock\n\n"
 		+ "Pinging shows you the trench, and shows everyone where you are.\n"
-		+ "Another boat is out there. It is not friendly.\n\n"
-		+ "Click to begin")
+		+ "Another boat is out there. It is not friendly.")
+	_build_title_menu()
 	pause_box = _overlay(root, "PAUSED", "", "ESC  resume\nQ  quit to desktop")
 	pause_box.visible = false
+
+
+func _button(text: String, on_press: Callable) -> Button:
+	var b := Button.new()
+	b.text = text
+	b.custom_minimum_size = Vector2(210, 56)
+	b.add_theme_font_size_override("font_size", 26)
+	b.pressed.connect(on_press)
+	return b
+
+
+func _build_title_menu() -> void:
+	var v := title_box.get_child(0) as VBoxContainer
+	var row := HBoxContainer.new()
+	row.alignment = BoxContainer.ALIGNMENT_CENTER
+	row.add_theme_constant_override("separation", 16)
+	v.add_child(row)
+	row.add_child(_button("Dive solo", func() -> void: start_solo()))
+	row.add_child(_button("Host a crew", func() -> void: host_game(PORT)))
+	ip_edit = LineEdit.new()
+	ip_edit.placeholder_text = "host address"
+	ip_edit.text = "127.0.0.1"
+	ip_edit.custom_minimum_size = Vector2(260, 56)
+	ip_edit.add_theme_font_size_override("font_size", 24)
+	row.add_child(ip_edit)
+	row.add_child(_button("Join", func() -> void: join_game(ip_edit.text.strip_edges(), PORT)))
+	lbl_net = _label(v, 22, Color(1.0, 0.75, 0.4))
+	lbl_net.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 
 
 func _overlay(parent: Control, heading: String, sub: String, body: String) -> Control:
@@ -341,14 +422,16 @@ func _set_mode(m: int) -> void:
 	Input.mouse_mode = Input.MOUSE_MODE_CAPTURED if live else Input.MOUSE_MODE_VISIBLE
 	dot.visible = m == Mode.WALK
 	Game.set_state(Game.State.PLAYING if live else Game.State.PAUSED)
+	if m == Mode.PAUSED:
+		player.frozen = true
+	elif m == Mode.WALK:
+		player.frozen = false
 
 
 func _unhandled_input(event: InputEvent) -> void:
 	if shot != "":
 		return
 	if mode == Mode.TITLE:
-		if event is InputEventMouseButton and event.pressed:
-			_set_mode(Mode.WALK)
 		return
 	if event.is_action_pressed("pause"):
 		if mode == Mode.PAUSED:
@@ -381,7 +464,8 @@ func _enter_helm() -> void:
 func _leave_helm() -> void:
 	mode = Mode.WALK
 	interact_lock = true
-	sim.rudder = 0.0
+	my_rudder = 0.0
+	_sent_rudder = 0.0
 	player.global_position = Vector3(0.0, 0.05, -4.05)
 	player.yaw = 0.0
 	player.pitch = 0.0
@@ -395,49 +479,85 @@ func _leave_helm() -> void:
 # ------------------------------------------------------------------ loop
 
 func _physics_process(delta: float) -> void:
-	if sim == null or mode == Mode.TITLE or mode == Mode.PAUSED:
+	if sim == null or mode == Mode.TITLE:
+		return
+	if mode == Mode.PAUSED and net_mode == Net.SOLO:
 		return
 	_t += delta
 	if mode == Mode.HELM:
 		_helm_input(delta)
-	sim.step(delta)
-	_handle_events()
-	_update_flooding(delta)
+	if is_host():
+		sim.salvaging = sim.at_wreck() and working.values().has("salvage")
+		sim.step(delta)
+		var evs: Array[Dictionary] = []
+		evs.assign(sim.events)
+		sim.events.clear()
+		evs.append_array(_pending_events)
+		_pending_events.clear()
+		_host_events(evs)
+		_handle_events(evs)
+		_update_flooding(delta)
+		if _has_peers():
+			if not evs.is_empty():
+				net_events.rpc(evs)
+			_snap_t -= delta
+			if _snap_t <= 0.0:
+				_snap_t = 1.0 / 12.0
+				net_snapshot.rpc(sim.get_state())
+	else:
+		sim.advance_visual(delta)
 	if mode == Mode.WALK:
 		_update_interaction(delta)
 	elif mode == Mode.SUNK:
 		_update_sunk(delta)
+	_send_pose(delta)
 	_update_presentation(delta)
 
 
 func _helm_input(delta: float) -> void:
 	if Input.is_action_just_pressed("move_forward"):
-		sim.throttle(1)
+		_helm_cmd("throttle", 1.0)
 		Sfx.play("click", -12.0)
 	if Input.is_action_just_pressed("move_back"):
-		sim.throttle(-1)
+		_helm_cmd("throttle", -1.0)
 		Sfx.play("click", -12.0)
 	var steer := Input.get_axis("move_left", "move_right")
-	sim.rudder = move_toward(sim.rudder, steer, 2.5 * delta)
+	my_rudder = move_toward(my_rudder, steer, 2.5 * delta)
+	if absf(my_rudder - _sent_rudder) > 0.02 or (my_rudder == 0.0 and _sent_rudder != 0.0):
+		_sent_rudder = my_rudder
+		_helm_cmd("rudder", my_rudder)
 	if Input.is_action_just_pressed("ping"):
-		if not sim.ping():
+		if sim.ping_cd > 0.0:
 			Sfx.play("deny", -14.0)
+		else:
+			_helm_cmd("ping")
 	if Input.is_action_just_pressed("silent"):
-		sim.set_silent(not sim.silent)
+		_helm_cmd("silent")
 	if Input.is_action_just_pressed("vehicle"):
-		if not sim.docked.is_empty():
-			sim.undock()
-		elif not sim.dock():
+		if sim.docked.is_empty() and sim.dock_candidate().is_empty():
 			Sfx.play("deny", -14.0)
-			sim.say("NOTHING TO DOCK WITH HERE")
+		_helm_cmd("dock")
 	if Input.is_action_just_pressed("interact"):
-		_leave_helm()
+		interact_lock = true
+		_request_helm(false)
 	var cand := sim.dock_candidate()
 	sonar.hint = ("F  DOCK WITH " + str(cand["name"])) if not cand.is_empty() else ("F  UNDOCK" if not sim.docked.is_empty() else "")
 
 
-func _handle_events() -> void:
-	for e in sim.events:
+## Host only: decisions that follow from what just happened in the sim.
+func _host_events(evs: Array[Dictionary]) -> void:
+	for e in evs:
+		if e["type"] == "damage" and (e["cause"] == "torpedo" or float(e["amount"]) > 12.0):
+			var idx := _pick_leak_idx()
+			if idx >= 0:
+				_spawn_leak_idx(idx)
+				if _has_peers():
+					net_spawn_leak.rpc(idx)
+
+
+## Everyone: sounds, alerts and camera shake for what happened.
+func _handle_events(evs: Array[Dictionary]) -> void:
+	for e in evs:
 		match e["type"]:
 			"ping":
 				if e["owner"] == "player":
@@ -456,8 +576,6 @@ func _handle_events() -> void:
 			"damage":
 				shake = maxf(shake, 0.5 if e["cause"] == "torpedo" else 0.25)
 				Sfx.play("crash", 0.0)
-				if e["cause"] == "torpedo" or float(e["amount"]) > 12.0:
-					_spawn_leak()
 			"painted":
 				_alert("THEY HAVE US ON SONAR")
 			"found":
@@ -466,11 +584,12 @@ func _handle_events() -> void:
 				Sfx.play("door", -4.0)
 			"undock":
 				Sfx.play("door", -8.0, 0.8)
+			"crate":
+				Sfx.play("stash", -2.0)
 			"sunk":
 				_on_sunk()
 			"silent":
 				Sfx.play("click", -6.0, 0.7)
-	sim.events.clear()
 
 
 func _alert(text: String) -> void:
@@ -478,7 +597,8 @@ func _alert(text: String) -> void:
 	alert_t = 3.2
 
 
-func _spawn_leak() -> void:
+## Host only: chooses where the next breach opens. -1 if every spot is open.
+func _pick_leak_idx() -> int:
 	var free: Array[int] = []
 	for i in interior.leak_points.size():
 		var used := false
@@ -488,8 +608,14 @@ func _spawn_leak() -> void:
 		if not used:
 			free.append(i)
 	if free.is_empty():
-		return
-	var idx: int = free[randi() % free.size()]
+		return -1
+	return free[randi() % free.size()]
+
+
+func _spawn_leak_idx(idx: int) -> void:
+	for l in leaks:
+		if l["idx"] == idx:
+			return
 	var lp: Dictionary = interior.leak_points[idx]
 	var n: Vector3 = lp["normal"]
 	var holder := Node3D.new()
@@ -583,20 +709,35 @@ func _on_sunk() -> void:
 func _update_sunk(delta: float) -> void:
 	sunk_t += delta
 	fade.color.a = clampf(sunk_t / 2.0, 0.0, 1.0)
-	if sunk_t > 4.5:
-		for l in leaks:
-			(l["node"] as Node).queue_free()
-		leaks.clear()
-		stations = stations.filter(func(s: Dictionary) -> bool: return s["id"] != "leak")
+	if sunk_t > 4.5 and is_host():
 		sim.respawn()
 		sim.say("TOWED BACK TO THE BUOY. CARGO LOST.")
-		player.global_position = Vector3(0.0, 0.05, -2.9)
-		player.frozen = false
-		player.cam.fov = 72.0
-		mode = Mode.WALK
-		dot.visible = true
-		var tw := create_tween()
-		tw.tween_property(fade, "color:a", 0.0, 1.5)
+		helm_peer = 0
+		working.clear()
+		if _has_peers():
+			net_respawn.rpc()
+		_local_respawn()
+
+
+## Everyone: back on your feet in a patched-up boat.
+func _local_respawn() -> void:
+	for l in leaks:
+		(l["node"] as Node).queue_free()
+	leaks.clear()
+	stations = stations.filter(func(s: Dictionary) -> bool: return s["id"] != "leak")
+	helm_peer = 0
+	working.clear()
+	my_work = ""
+	my_rudder = 0.0
+	_sent_rudder = 0.0
+	player.global_position = SPAWNS[_my_index() % SPAWNS.size()]
+	player.velocity = Vector3.ZERO
+	player.frozen = false
+	player.cam.fov = 72.0
+	mode = Mode.WALK
+	dot.visible = true
+	var tw := create_tween()
+	tw.tween_property(fade, "color:a", 0.0, 1.5)
 
 
 # ------------------------------------------------------------------ interaction
@@ -605,6 +746,8 @@ func _station_state(s: Dictionary) -> Dictionary:
 	# Returns {prompt, blocked, hold} for the station as things stand now.
 	match s["id"]:
 		"helm":
+			if helm_peer != 0 and helm_peer != my_id():
+				return {"prompt": "%s has the helm" % crew_name(helm_peer), "blocked": true, "hold": 0.0}
 			return {"prompt": "E   Take the helm", "blocked": false, "hold": 0.0}
 		"salvage":
 			if sim.at_buoy():
@@ -667,12 +810,12 @@ func _update_interaction(delta: float) -> void:
 	var need: float = st["hold"]
 	if need <= 0.0:
 		if Input.is_action_just_pressed("interact") and s["id"] == "helm":
-			_enter_helm()
+			_request_helm(true)
 		return
 	if Input.is_action_pressed("interact"):
 		holding = true
 		hold_t += delta
-		sim.salvaging = s["id"] == "salvage" and sim.at_wreck()
+		_notify_work(_work_kind(s))
 		bar_hold.visible = true
 		bar_hold.value = hold_t / need
 		if hold_t >= need:
@@ -685,30 +828,23 @@ func _update_interaction(delta: float) -> void:
 func _stop_hold() -> void:
 	holding = false
 	hold_t = 0.0
-	sim.salvaging = false
 	bar_hold.visible = false
+	_notify_work("")
+
+
+func _work_kind(s: Dictionary) -> String:
+	if s["id"] == "leak":
+		return "leak:%d" % int(s["leak_idx"])
+	return "extract" if sim.at_buoy() else "salvage"
 
 
 func _complete(s: Dictionary) -> void:
-	match s["id"]:
-		"salvage":
-			if sim.at_buoy():
-				var total := sim.extract()
-				if total > 0:
-					Game.banked += total
-					Game.total_stolen += total
-					Game.robberies += 1
-					Game.save_game()
-					Sfx.play("cash", 0.0)
-					_alert("BANKED " + Game.money(total))
-					lbl_alert.add_theme_color_override("font_color", Color(0.5, 1.0, 0.7))
-			else:
-				var v := sim.take_crate()
-				if v > 0:
-					Sfx.play("stash", -2.0)
-					sim.say("CRATE ABOARD: " + Game.money(v))
-		"leak":
-			_seal_leak(s["leak_idx"])
+	var kind := _work_kind(s)
+	var idx := int(s.get("leak_idx", -1))
+	if is_host():
+		_host_complete(kind, idx)
+	else:
+		req_complete.rpc_id(1, kind, idx)
 
 
 # ------------------------------------------------------------------ presentation
@@ -749,7 +885,7 @@ func _update_presentation(delta: float) -> void:
 	# Welding sparks.
 	for l in leaks:
 		var sp: OmniLight3D = l["spark"]
-		var welding: bool = holding and not target.is_empty() and target["id"] == "leak" and target["leak_idx"] == l["idx"]
+		var welding: bool = working.values().has("leak:%d" % int(l["idx"]))
 		sp.light_energy = randf_range(1.5, 5.0) if welding else 0.0
 
 	# The deck leans a little in a turn; hits shake the camera.
@@ -783,11 +919,411 @@ func _update_presentation(delta: float) -> void:
 		bar_hold.visible = false
 	else:
 		lbl_status.text = "HULL %d%%    FLOOD %d%%\nCARGO %d/%d  (%s)\nBANKED %s" % [int(sim.hull), int(sim.flood * 100.0), sim.cargo.size(), OceanSim.CARGO_MAX, Game.money(sim.cargo_value()), Game.money(Game.banked)]
+		if net_mode != Net.SOLO:
+			lbl_status.text += "\nCREW %d   (%s)" % [crew.size(), "hosting" if net_mode == Net.HOST else "joined"]
 	if alert_t > 0.0:
 		alert_t -= delta
 		lbl_alert.modulate.a = clampf(alert_t / 0.6, 0.0, 1.0)
 		if alert_t <= 0.0:
 			lbl_alert.add_theme_color_override("font_color", Color(1.0, 0.3, 0.22))
+
+
+# ------------------------------------------------------------------ co-op: session
+
+func my_id() -> int:
+	return multiplayer.get_unique_id()
+
+
+func is_host() -> bool:
+	return net_mode != Net.CLIENT
+
+
+func _has_peers() -> bool:
+	return net_mode == Net.HOST and multiplayer.get_peers().size() > 0
+
+
+func _my_index() -> int:
+	if crew.has(my_id()):
+		return int(crew[my_id()]["index"])
+	return 0
+
+
+func crew_name(peer: int) -> String:
+	if not crew.has(peer):
+		return "Someone"
+	var i := int(crew[peer]["index"])
+	return "The captain" if i == 0 else "Crew %d" % (i + 1)
+
+
+func start_solo() -> void:
+	net_mode = Net.SOLO
+	_set_mode(Mode.WALK)
+
+
+func host_game(port: int = PORT) -> bool:
+	var peer := ENetMultiplayerPeer.new()
+	var err := peer.create_server(port, MAX_CREW - 1)
+	if err != OK:
+		lbl_net.text = "Could not host on port %d. Is another copy already hosting?" % port
+		return false
+	multiplayer.multiplayer_peer = peer
+	net_mode = Net.HOST
+	crew = {1: {"index": 0, "avatar": null}}
+	lbl_net.text = ""
+	_set_mode(Mode.WALK)
+	sim.say("HOSTING. CREW CAN JOIN YOUR ADDRESS")
+	return true
+
+
+func join_game(ip: String, port: int = PORT) -> bool:
+	if ip == "":
+		lbl_net.text = "Enter the host's address first."
+		return false
+	var peer := ENetMultiplayerPeer.new()
+	var err := peer.create_client(ip, port)
+	if err != OK:
+		lbl_net.text = "Could not start a connection to %s." % ip
+		return false
+	multiplayer.multiplayer_peer = peer
+	net_mode = Net.CLIENT
+	lbl_net.text = "Connecting to %s..." % ip
+	return true
+
+
+func _crew_indices() -> Dictionary:
+	var out := {}
+	for id in crew.keys():
+		out[id] = int(crew[id]["index"])
+	return out
+
+
+## Makes the local crew list, and the characters standing in the boat,
+## match the list the host holds.
+func _sync_crew(indices: Dictionary) -> void:
+	for id in crew.keys():
+		if not indices.has(id):
+			if crew[id]["avatar"] != null:
+				(crew[id]["avatar"] as Node).queue_free()
+			crew.erase(id)
+	for id in indices.keys():
+		var index := int(indices[id])
+		if not crew.has(id):
+			crew[id] = {"index": index, "avatar": null}
+		crew[id]["index"] = index
+		if id != my_id() and crew[id]["avatar"] == null:
+			var av := CrewAvatar.create(index, crew_name(id))
+			av.set_pose(SPAWNS[index % SPAWNS.size()], 0.0, CrewAvatar.Act.IDLE)
+			interior.add_child(av)
+			crew[id]["avatar"] = av
+
+
+func _on_peer_connected(id: int) -> void:
+	if net_mode != Net.HOST:
+		return
+	var used: Array[int] = []
+	for c in crew.values():
+		used.append(int(c["index"]))
+	var index := 1
+	while used.has(index):
+		index += 1
+	crew[id] = {"index": index, "avatar": null}
+	var leak_ids: Array[int] = []
+	for l in leaks:
+		leak_ids.append(int(l["idx"]))
+	net_welcome.rpc_id(id, world_seed, sim.get_state(), helm_peer, leak_ids, working)
+	var indices := _crew_indices()
+	_sync_crew(indices)
+	net_crew.rpc(indices)
+	sim.say("%s CAME ABOARD" % crew_name(id).to_upper())
+
+
+func _on_peer_disconnected(id: int) -> void:
+	if net_mode != Net.HOST or not crew.has(id):
+		return
+	sim.say("%s LEFT THE BOAT" % crew_name(id).to_upper())
+	working.erase(id)
+	if helm_peer == id:
+		helm_peer = 0
+		sim.rudder = 0.0
+	var indices := _crew_indices()
+	indices.erase(id)
+	_sync_crew(indices)
+	if _has_peers():
+		net_crew.rpc(indices)
+		net_helm.rpc(helm_peer)
+		net_work.rpc(working)
+
+
+func _on_connected_to_server() -> void:
+	lbl_net.text = "Connected. Waiting for the host..."
+
+
+func _on_connection_failed() -> void:
+	_leave_session("Could not reach that host.")
+
+
+func _on_server_disconnected() -> void:
+	_leave_session("The host ended the raid.")
+
+
+func _leave_session(msg: String) -> void:
+	multiplayer.multiplayer_peer = OfflineMultiplayerPeer.new()
+	net_mode = Net.SOLO
+	for id in crew.keys():
+		if crew[id]["avatar"] != null:
+			(crew[id]["avatar"] as Node).queue_free()
+	crew = {1: {"index": 0, "avatar": null}}
+	if mode == Mode.HELM:
+		_leave_helm()
+	for l in leaks:
+		(l["node"] as Node).queue_free()
+	leaks.clear()
+	stations = stations.filter(func(s: Dictionary) -> bool: return s["id"] != "leak")
+	helm_peer = 0
+	working = {}
+	my_work = ""
+	_placed = false
+	sim = OceanSim.new(world_seed)
+	sonar.sim = sim
+	fade.color.a = 0.0
+	_set_mode(Mode.TITLE)
+	lbl_net.text = msg
+
+
+@rpc("authority", "call_remote", "reliable")
+func net_welcome(seed_v: int, state: Dictionary, helm: int, leak_ids: Array, work: Dictionary) -> void:
+	world_seed = seed_v
+	sim = OceanSim.new(seed_v)
+	sim.set_state(state)
+	sonar.sim = sim
+	helm_peer = helm
+	working = work
+	for idx in leak_ids:
+		_spawn_leak_idx(int(idx))
+	lbl_net.text = ""
+	_set_mode(Mode.WALK)
+
+
+@rpc("authority", "call_remote", "reliable")
+func net_crew(indices: Dictionary) -> void:
+	_sync_crew(indices)
+	if not _placed and crew.has(my_id()):
+		_placed = true
+		player.global_position = SPAWNS[_my_index() % SPAWNS.size()]
+
+
+# ------------------------------------------------------------------ co-op: keeping in sync
+
+@rpc("authority", "call_remote", "unreliable_ordered")
+func net_snapshot(state: Dictionary) -> void:
+	if net_mode == Net.CLIENT:
+		sim.set_state(state)
+
+
+@rpc("authority", "call_remote", "reliable")
+func net_events(list: Array) -> void:
+	var evs: Array[Dictionary] = []
+	evs.assign(list)
+	_handle_events(evs)
+
+
+@rpc("authority", "call_remote", "reliable")
+func net_spawn_leak(idx: int) -> void:
+	_spawn_leak_idx(idx)
+
+
+@rpc("authority", "call_remote", "reliable")
+func net_seal_leak(idx: int) -> void:
+	_seal_leak(idx)
+
+
+@rpc("authority", "call_remote", "reliable")
+func net_respawn() -> void:
+	_local_respawn()
+
+
+@rpc("authority", "call_remote", "reliable")
+func net_banked(total: int, share: int) -> void:
+	_apply_banked(total, share)
+
+
+func _send_pose(delta: float) -> void:
+	if net_mode == Net.SOLO or multiplayer.get_peers().is_empty():
+		return
+	_pose_t -= delta
+	if _pose_t > 0.0:
+		return
+	_pose_t = 0.05
+	var act: int = CrewAvatar.Act.IDLE
+	var planar := Vector2(player.velocity.x, player.velocity.z).length()
+	if mode == Mode.HELM:
+		act = CrewAvatar.Act.HELM
+	elif holding:
+		act = CrewAvatar.Act.WORK
+	elif planar > 3.2:
+		act = CrewAvatar.Act.RUN
+	elif planar > 0.3:
+		act = CrewAvatar.Act.WALK
+	net_pose.rpc(player.global_position, player.yaw, act)
+
+
+@rpc("any_peer", "call_remote", "unreliable_ordered")
+func net_pose(pos: Vector3, yaw: float, act: int) -> void:
+	var id := multiplayer.get_remote_sender_id()
+	if crew.has(id) and crew[id]["avatar"] != null:
+		(crew[id]["avatar"] as CrewAvatar).set_pose(pos, yaw, act)
+
+
+# ------------------------------------------------------------------ co-op: the helm
+
+func _request_helm(take: bool) -> void:
+	if is_host():
+		_host_helm(my_id(), take)
+	else:
+		req_helm.rpc_id(1, take)
+
+
+## Host only: one player at the helm at a time.
+func _host_helm(peer: int, take: bool) -> void:
+	if take:
+		if helm_peer != 0 or sim.sunk:
+			return
+		helm_peer = peer
+	else:
+		if helm_peer != peer:
+			return
+		helm_peer = 0
+		sim.rudder = 0.0
+	_apply_helm(helm_peer)
+	if _has_peers():
+		net_helm.rpc(helm_peer)
+
+
+func _apply_helm(peer: int) -> void:
+	helm_peer = peer
+	if peer == my_id() and mode == Mode.WALK:
+		_enter_helm()
+	elif peer != my_id() and mode == Mode.HELM:
+		_leave_helm()
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func req_helm(take: bool) -> void:
+	if is_host():
+		_host_helm(multiplayer.get_remote_sender_id(), take)
+
+
+@rpc("authority", "call_remote", "reliable")
+func net_helm(peer: int) -> void:
+	_apply_helm(peer)
+
+
+func _helm_cmd(cmd: String, value: float = 0.0) -> void:
+	if is_host():
+		_host_helm_cmd(my_id(), cmd, value)
+	else:
+		req_helm_cmd.rpc_id(1, cmd, value)
+
+
+## Host only: orders count only from whoever holds the helm.
+func _host_helm_cmd(peer: int, cmd: String, value: float) -> void:
+	if peer != helm_peer or sim.sunk:
+		return
+	match cmd:
+		"throttle":
+			sim.throttle(int(value))
+		"rudder":
+			sim.rudder = clampf(value, -1.0, 1.0)
+		"ping":
+			sim.ping()
+		"silent":
+			sim.set_silent(not sim.silent)
+		"dock":
+			if not sim.docked.is_empty():
+				sim.undock()
+			elif not sim.dock():
+				sim.say("NOTHING TO DOCK WITH HERE")
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func req_helm_cmd(cmd: String, value: float) -> void:
+	if is_host():
+		_host_helm_cmd(multiplayer.get_remote_sender_id(), cmd, value)
+
+
+# ------------------------------------------------------------------ co-op: work at the stations
+
+func _notify_work(kind: String) -> void:
+	if kind == my_work:
+		return
+	my_work = kind
+	if is_host():
+		_host_work(my_id(), kind)
+	else:
+		req_work.rpc_id(1, kind)
+
+
+func _host_work(peer: int, kind: String) -> void:
+	if kind == "":
+		working.erase(peer)
+	else:
+		working[peer] = kind
+	if _has_peers():
+		net_work.rpc(working)
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func req_work(kind: String) -> void:
+	if is_host():
+		_host_work(multiplayer.get_remote_sender_id(), kind)
+
+
+@rpc("authority", "call_remote", "reliable")
+func net_work(state: Dictionary) -> void:
+	working = state
+
+
+## Host only: a player finished a hold at a station.
+func _host_complete(kind: String, idx: int) -> void:
+	if kind.begins_with("leak"):
+		for l in leaks:
+			if l["idx"] == idx:
+				_seal_leak(idx)
+				if _has_peers():
+					net_seal_leak.rpc(idx)
+				break
+	elif kind == "extract":
+		var total := sim.extract()
+		if total > 0:
+			var share := int(total / maxi(1, crew.size()))
+			_apply_banked(total, share)
+			if _has_peers():
+				net_banked.rpc(total, share)
+	elif kind == "salvage":
+		var v := sim.take_crate()
+		if v > 0:
+			sim.say("CRATE ABOARD: " + Game.money(v))
+			_pending_events.append({"type": "crate"})
+
+
+@rpc("any_peer", "call_remote", "reliable")
+func req_complete(kind: String, idx: int) -> void:
+	if is_host():
+		_host_complete(kind, idx)
+
+
+## Everyone: the haul is split equally between the crew.
+func _apply_banked(total: int, share: int) -> void:
+	Game.banked += share
+	Game.total_stolen += share
+	Game.robberies += 1
+	Game.save_game()
+	Sfx.play("cash", 0.0)
+	if crew.size() > 1:
+		_alert("BANKED %s   YOUR SHARE %s" % [Game.money(total), Game.money(share)])
+	else:
+		_alert("BANKED " + Game.money(total))
+	lbl_alert.add_theme_color_override("font_color", Color(0.5, 1.0, 0.7))
 
 
 # ------------------------------------------------------------------ stills
@@ -825,7 +1361,21 @@ func _setup_shot() -> void:
 			player.yaw = deg_to_rad(-70.0)
 			player.pitch = deg_to_rad(-4.0)
 			sim.flood = 0.3
-			_spawn_leak_at(0)
+			_spawn_leak_idx(0)
+		"crew":
+			# Staged: three crewmates placed by hand to show how they look aboard.
+			player.global_position = Vector3(1.15, 0.05, -0.45)
+			player.yaw = deg_to_rad(16.0)
+			player.pitch = deg_to_rad(-5.0)
+			var poses := [
+				[Vector3(0.0, 0.05, -4.85), 0.0, CrewAvatar.Act.HELM],
+				[Vector3(-1.25, 0.05, -3.2), PI * 0.5, CrewAvatar.Act.WORK],
+				[Vector3(0.55, 0.05, -2.5), PI * 0.9, CrewAvatar.Act.WALK],
+			]
+			for i in poses.size():
+				var av := CrewAvatar.create(i + 1, "Crew %d" % (i + 2))
+				av.set_pose(poses[i][0], poses[i][1], poses[i][2])
+				interior.add_child(av)
 		"silent":
 			player.global_position = Vector3(1.0, 0.05, -0.6)
 			player.yaw = deg_to_rad(14.0)
@@ -841,15 +1391,6 @@ func _setup_shot() -> void:
 		player.rotation.y = player.yaw
 		player.cam.rotation = Vector3(player.pitch, 0, 0)
 	sim.events.clear()
-
-
-func _spawn_leak_at(idx: int) -> void:
-	# Deterministic version of _spawn_leak for stills.
-	var saved := interior.leak_points
-	interior.leak_points = [saved[idx]]
-	_spawn_leak()
-	interior.leak_points = saved
-	leaks[leaks.size() - 1]["idx"] = idx
 
 
 func _process(_delta: float) -> void:

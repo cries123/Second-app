@@ -1,11 +1,11 @@
 # Hulljack
 
-A solo submarine salvage prototype built in Godot 4.6. You crew a small sub
-alone in a dark trench: navigate by sonar, dock at wrecks, winch crates
+A co-op submarine salvage prototype built in Godot 4.6. You crew a small sub
+in a dark trench, alone or with up to three friends: navigate by sonar, dock at wrecks, winch crates
 aboard, weld breaches when a rival boat's torpedo finds you, and get the
 haul back to the extraction buoy.
 
-This is an early solo slice, not a finished game. The full design is in
+This is an early slice, not a finished game. The full design is in
 `docs/Hulljack_Game_Design.pdf`: co-op against AI crews first, then crews of
 players against each other.
 
@@ -15,6 +15,29 @@ players against each other.
 2. Open this folder in the Godot project manager and press Play (F5).
 
 The first launch imports the assets, which takes a minute.
+
+## Playing with friends
+
+One player hosts and up to three others join.
+
+1. The host chooses **Host a crew** on the title screen.
+2. Each friend types the host's address into the box and chooses **Join**.
+
+On the same home network, the address is the host's local IP (for example
+`192.168.1.20`). Over the internet the host has to forward UDP port 24642 on
+their router, or everyone can use a virtual LAN tool. Steam invites, which
+remove this step, are planned but not built.
+
+The host's game runs the raid. If the host quits, the raid ends for everyone.
+Cargo money is split equally between the crew.
+
+To try it alone, start two copies on one computer and give the second its own
+save file:
+
+```
+godot --path . -- --host
+godot --path . -- --join=127.0.0.1 --profile=second
+```
 
 ## Controls
 
@@ -45,7 +68,8 @@ before the boat floods.
   - `ocean_sim.gd` — the world outside the hull (rocks, wrecks, rival AI, torpedoes, sonar), pure logic.
   - `sonar_screen.gd` — the helm display.
   - `sub_interior.gd` — the walkable interior, built in code.
-  - `sub_game.gd` — ties it together: stations, leaks, HUD, audio.
+  - `sub_game.gd` — ties it together: stations, leaks, HUD, audio, and co-op (the host owns the simulation; others mirror it).
+  - `crew_avatar.gd` — other players as characters aboard.
 - `showcase/corridor.tscn` — an earlier graphics test scene.
 - `assets/` — CC0 models and textures; see `assets/CREDITS.md`.
 - `tools/fetch_polyhaven.py` — re-downloads the Poly Haven assets.
@@ -58,10 +82,19 @@ godot --headless --path . res://game/sub.tscn -- --selftest   # simulation logic
 godot --headless --path . res://game/sub.tscn -- --playtest   # full loop with simulated key presses
 ```
 
+Co-op test (start all three; each prints its own PASS/FAIL list):
+
+```
+godot --headless --path . res://game/sub.tscn -- --host --nettest=host --profile=nt_host
+godot --headless --path . res://game/sub.tscn -- --join=127.0.0.1 --nettest=client --profile=nt_client
+godot --headless --path . res://game/sub.tscn -- --join=127.0.0.1 --nettest=idle --profile=nt_idle
+```
+
 ## Not built yet
 
 - Boarding and stealing the rival's submarine.
 - Diving outside the hull; salvage is done from the winch console.
-- Weapons for the player, more than one rival, co-op.
+- Weapons for the player, more than one rival.
+- Steam invites; friends currently join by address.
 - Save slots, settings menu, upgrades.
 - The sounds are synthesised placeholders and have not been tuned by ear.
