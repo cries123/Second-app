@@ -3,7 +3,7 @@ extends Node3D
 ## of the playable boat yet: the heavy dive suit in an airlock, and the biolab
 ## vault door with a security drone.
 ##
-##   godot --path . res://showcase/targets.tscn -- --shot=suit|vault --out=/abs/file.png --frames=36
+##   godot --path . res://showcase/targets.tscn -- --shot=suit|suit_plain|vault --out=/abs/file.png --frames=36
 
 var k: BuildKit
 var rng := RandomNumberGenerator.new()
@@ -33,6 +33,8 @@ func _ready() -> void:
 	cam.current = true
 	if shot == "vault":
 		_build_vault()
+	elif shot == "suit_plain":
+		_build_suit_plain()
 	else:
 		_build_airlock()
 
@@ -290,6 +292,49 @@ func _build_airlock() -> void:
 	cam.fov = 56.0
 	cam.position = Vector3(0.15, 1.48, 1.2)
 	cam.look_at(Vector3(0.0, 1.22, -1.5))
+
+
+# ------------------------------------------------------------------ the suit on its own
+
+## The dive suit with nothing around it: flat studio light, no fog, shown
+## from the front, three-quarter and back.
+func _build_suit_plain() -> void:
+	env = Environment.new()
+	env.background_mode = Environment.BG_COLOR
+	env.background_color = Color(0.2, 0.22, 0.24)
+	env.ambient_light_source = Environment.AMBIENT_SOURCE_COLOR
+	env.ambient_light_color = Color(0.75, 0.78, 0.82)
+	env.ambient_light_energy = 0.55
+	env.tonemap_mode = Environment.TONE_MAPPER_AGX
+	env.tonemap_exposure = 1.15
+	env.ssao_enabled = true
+	var we := WorldEnvironment.new()
+	we.environment = env
+	add_child(we)
+	var key := DirectionalLight3D.new()
+	key.rotation_degrees = Vector3(-38, 32, 0)
+	key.light_energy = 1.5
+	key.shadow_enabled = true
+	add_child(key)
+	var fill := DirectionalLight3D.new()
+	fill.rotation_degrees = Vector3(-15, -120, 0)
+	fill.light_energy = 0.45
+	add_child(fill)
+	var floor_mesh := PlaneMesh.new()
+	floor_mesh.size = Vector2(30, 30)
+	_mesh(floor_mesh, Mats.solid(Color(0.26, 0.28, 0.3), 0.9), Transform3D.IDENTITY)
+	var views := [[-1.7, Vector3(0, 0, 1)], [0.0, Vector3(0.75, 0, 1)], [1.7, Vector3(-0.2, 0, -1)]]
+	for v in views:
+		var diver := Humanoid.create("res://assets/characters/player.glb")
+		diver.position = Vector3(v[0], 0, 0)
+		diver.face(v[1])
+		add_child(diver)
+		DiverSuit.dress(diver, false)
+		diver.play("idle")
+		diver.seek(0.4)
+	cam.fov = 34.0
+	cam.position = Vector3(0, 1.25, 7.4)
+	cam.look_at(Vector3(0, 0.98, 0))
 
 
 # ------------------------------------------------------------------ the vault door and its drone
