@@ -39,31 +39,6 @@ static func puddle_tex() -> NoiseTexture2D:
 	return _noise("puddle", 0.012, 5, false, 3, false, 256)
 
 
-static func _shader_mat(key: String, path: String, params: Dictionary = {}) -> ShaderMaterial:
-	if _cache.has(key):
-		return _cache[key]
-	var m := ShaderMaterial.new()
-	m.shader = load(path)
-	m.set_shader_parameter("noise_tex", noise_tex())
-	m.set_shader_parameter("normal_tex", normal_tex())
-	for k in params.keys():
-		m.set_shader_parameter(k, params[k])
-	_cache[key] = m
-	return m
-
-
-static func ground() -> ShaderMaterial:
-	return _shader_mat("ground", "res://shaders/ground.gdshader", {"puddle_tex": puddle_tex()})
-
-
-static func sidewalk() -> ShaderMaterial:
-	return _shader_mat("sidewalk", "res://shaders/sidewalk.gdshader")
-
-
-static func facade() -> ShaderMaterial:
-	return _shader_mat("facade", "res://shaders/facade.gdshader")
-
-
 ## Plain PBR surface. Cached by its parameters.
 static func solid(color: Color, rough: float = 0.7, metal: float = 0.0) -> StandardMaterial3D:
 	var key := "solid_%s_%.2f_%.2f" % [color.to_html(), rough, metal]
