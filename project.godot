@@ -10,7 +10,7 @@ config_version=5
 
 [application]
 
-config/name="Black Trench"
+config/name="Prize Crew"
 config/description="Solo submarine salvage prototype: navigate by sonar, loot wrecks, evade a rival boat."
 config/version="0.1.0"
 run/main_scene="res://game/sub.tscn"

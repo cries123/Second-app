@@ -1,11 +1,13 @@
-# Black Trench (working title)
+# Prize Crew (working title)
 
 A solo submarine salvage prototype built in Godot 4.6. You crew a small sub
 alone in a dark trench: navigate by sonar, dock at wrecks, winch crates
 aboard, weld breaches when a rival boat's torpedo finds you, and get the
 haul back to the extraction buoy.
 
-This is an early slice, not a finished game.
+This is an early solo slice, not a finished game. The full design is in
+`docs/Prize_Crew_Game_Design.pdf`: co-op against AI crews first, then crews of
+players against each other.
 
 ## Run it
 

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Builds docs/Abyssal_Marauders_Game_Design.pdf (the game design document).
+"""Builds docs/Prize_Crew_Game_Design.pdf (the game design document).
 
 Usage: python3 tools/build_design_doc.py      (run from the project root)
 Needs: reportlab
@@ -17,11 +17,11 @@ from reportlab.platypus.flowables import Flowable
 from reportlab.platypus.tableofcontents import TableOfContents
 
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
-OUT = os.path.join(ROOT, "docs", "Abyssal_Marauders_Game_Design.pdf")
+OUT = os.path.join(ROOT, "docs", "Prize_Crew_Game_Design.pdf")
 IMG = os.path.join(ROOT, "docs", "img")
 
-TITLE = "ABYSSAL MARAUDERS"
-VERSION = "Draft 0.1  ·  2 December 2026"
+TITLE = "PRIZE CREW"
+VERSION = "Draft 0.2  ·  2 December 2026"
 
 NAVY = colors.HexColor("#0b1720")
 DEEP = colors.HexColor("#102a33")
@@ -255,7 +255,7 @@ def on_cover(c, doc):
     c.setFont("Helvetica", 10)
     c.setFillColor(colors.HexColor("#8fa6a8"))
     c.drawString(MARGIN, 84, VERSION)
-    c.drawString(MARGIN, 69, "Status: design on paper. A small solo prototype exists; see section 21 for what is and is not built.")
+    c.drawString(MARGIN, 69, "Status: design on paper. A small solo prototype exists; see section 22 for what is and is not built.")
     c.setFont("Helvetica-Bold", 9)
     c.setFillColor(colors.HexColor("#9fd9cd"))
     c.drawString(MARGIN, H - 36, "DESIGN DOCUMENT")
@@ -283,7 +283,7 @@ class Doc(BaseDocTemplate):
     def __init__(self, filename):
         super().__init__(filename, pagesize=letter, leftMargin=MARGIN, rightMargin=MARGIN,
                          topMargin=0.85 * inch, bottomMargin=0.85 * inch,
-                         title="Abyssal Marauders (working title): Game Design Document",
+                         title="Prize Crew (working title): Game Design Document",
                          author="Design draft", subject="Features and functionality")
         frame = Frame(MARGIN, 0.8 * inch, CONTENT_W, H - 1.6 * inch, id="f", leftPadding=0, rightPadding=0, topPadding=0, bottomPadding=0)
         self.addPageTemplates([
@@ -315,15 +315,16 @@ def build():
 
     # 1 ------------------------------------------------------------
     st += H1("1. The game on one page", "Overview")
-    st.append(P("<b>Abyssal Marauders</b> is a first-person co-op extraction shooter set in a pitch-black ocean trench. "
+    st.append(P("<b>Prize Crew</b> is a first-person co-op extraction shooter set in a pitch-black ocean trench. "
                 "Crews of one to four take a submarine they own out of a drydock, find their way by sonar, dive onto wrecks for loot, "
                 "and fight or board rival crews. Whatever you get to an extraction buoy you keep, and that includes an enemy "
                 "submarine if you can take it and sail it home.", "lead"))
     st.append(table([
         ["Item", "Design"],
-        ["Genre", "First-person extraction shooter with crewed vehicles (PvPvE), co-op first"],
+        ["Genre", "First-person co-op extraction shooter with crewed submarines"],
         ["Crew size", "1 to 4 players per submarine"],
-        ["Crews per raid", "4 to 6 crews in one trench (proposed), plus AI salvage crews and wildlife"],
+        ["Release order", "<b>First:</b> co-op. You and up to three friends against computer-run crews. <b>Second:</b> crews of players against each other."],
+        ["Other boats in a raid", "Release 1: AI crews and wildlife. Release 2: 4 to 6 player crews (proposed), plus the AI crews"],
         ["Raid length", "About 35 minutes, then the trench becomes unsurvivable"],
         ["What you risk", "The submarine you brought, its cargo, and the gear you carry"],
         ["What you can win", "Loot, and other crews' submarines"],
@@ -340,7 +341,8 @@ def build():
     st.append(H2("What makes it different"))
     st.append(P("Crewed-ship co-op, extraction looting and boarding each exist in other games. The combination here is new: "
                 "the vehicle is the thing at stake, stealth is built on sound instead of sight, and the fight happens both between hulls and inside them. "
-                "The closest reference is the space game <i>Marauders</i>, which also lets players board and steal ships; see the naming risk in section 22."))
+                "The closest references are the space game <i>Marauders</i>, which also lets players board and steal ships, and <i>Barotrauma</i>, a co-op submarine crew game."))
+    st.append(P("<b>About the name.</b> A prize crew is the naval term for the sailors put aboard a captured ship to sail it home, which is the signature move of this game."))
 
     # 2 ------------------------------------------------------------
     st += H1("2. The core loop", "Structure")
@@ -684,7 +686,7 @@ def build():
     ])
     st.append(callout("Managing gear fear",
                       "Losing a boat has to hurt, or stealing one means nothing. It must not hurt so much that players stop launching. "
-                      "The free loaner, partial insurance and cheap Tier 1 boats are the three valves for tuning that. This balance is the biggest design risk in the game (section 22).", AMBER))
+                      "The free loaner, partial insurance and cheap Tier 1 boats are the three valves for tuning that. This balance is the biggest design risk in the game (section 23).", AMBER))
 
     # 14 -----------------------------------------------------------
     st += H1("14. Submarine classes and upgrades", "The fleet")
@@ -731,7 +733,7 @@ def build():
     ])
 
     # 16 -----------------------------------------------------------
-    st += H1("16. Crew roles and playing solo", "Co-op")
+    st += H1("16. Crew roles and co-op", "Playing together")
     st.append(table([
         ["Role", "Stands at", "Typical jobs"],
         ["Captain / helm", "Helm", "Route, speed, depth, when to run silent, when to leave"],
@@ -740,28 +742,81 @@ def build():
         ["Diver / boarder", "Dive bay, then outside", "Wreck raids, hauling, breach pod assaults, repelling boarders"],
     ], [1.2, 1.7, 2.6]))
     st.append(P("Roles are habits, not locks. Anyone can do any job, and a good crew swaps as the situation changes."))
+    st.append(H2("Playing with friends (release 1)"))
+    st.append(P("The first release is co-op: one crew of friends against the trench. These rules are proposed and need your approval."))
+    st.append(table([
+        ["Topic", "Rule"],
+        ["Inviting", "The host opens a crew room in the drydock and invites up to three friends through Steam. Friends appear on the platform in person."],
+        ["Hosting", "One player's computer runs the raid. Nobody needs an account beyond Steam, and there is no subscription or paid server."],
+        ["Whose boat", "The crew launches in one member's boat. That player is the owner and bears the loss if it does not come back."],
+        ["Cargo", "Money from sold cargo is split equally between everyone who extracts. Items a player carries on their person are theirs."],
+        ["Captured boats", "A stolen boat goes to whoever holds its helm at extraction. If the crew sells it instead, the money is split equally."],
+        ["Progress", "Each player keeps their own hangar, stash and trader reputation. Contract progress in a raid counts for the whole crew."],
+        ["Falling in battle", "Downed players can be revived. A dead crewmate whose body is carried back to the boat can be brought back once per raid at the med station. Otherwise they watch through crewmates' helmet cameras."],
+        ["Friendly fire", "Off."],
+        ["Disconnects", "A player who drops can rejoin the same raid. If the host drops, the raid ends and everyone keeps what they brought in."],
+    ], [1.1, 4.4]))
     st.append(H2("Solo and small crews"))
     st += B([
         "Small boats merge stations onto fewer consoles, so one or two players can run a Sardine without sprinting between rooms.",
         "A solo player cannot dive and crew the boat at once. Leaving it empty at a wreck is the solo risk, and the Sardine's quietness is the compensation.",
-        "Separate solo and duo queues keep small crews from being matched against full Leviathans, if the player population allows it.",
+        "In release 1 the opposition scales to crew size (section 17). In release 2, separate solo and duo queues keep small crews from being matched against full Leviathans, if the player population allows it.",
         "Optional later feature: a hired AI deckhand who can hold the helm in place and weld breaches, but cannot fight or navigate.",
     ])
 
-    # 17 -----------------------------------------------------------
-    st += H1("17. Leviathans and other threats", "The trench itself")
+    # 17 (AI crews) ------------------------------------------------
+    st += H1("17. AI crews", "The opposition in release 1")
+    st.append(P("In the first release every other boat in the trench is run by the computer. AI crews follow the same rules as players: "
+                "they make noise and hear it, their boats have hulls, compartments and cargo, and there are crew members inside who can be fought."))
+    st.append(table([
+        ["Crew type", "Boat", "Behaviour", "As a target"],
+        ["Scavengers", "Sardine class", "Work the minor sites and wrecks. Timid: they run when threatened and call for help.", "The easy first boat to steal; little cargo"],
+        ["Privateers", "Mako class", "Hunt by sound. They torpedo to cripple, then send a breach pod to board you.", "The main threat, and the mid-game prize"],
+        ["Wardens", "Leviathan class", "Guard the richest site. Slow, heavily armed, with a full crew inside.", "The boss fight and the top prize"],
+    ], [0.9, 0.9, 2.3, 1.4]))
+    st.append(H2("How they behave at sea"))
+    st += B([
+        "They patrol, raid wrecks, investigate noise, hunt and flee, the same states as the rival in the current prototype.",
+        "They ping on their own schedule, which gives careful players a free look at where they are.",
+        "Scavengers and privateers are hostile to each other, so players can start a fight between them and pick over the result.",
+        "A crippled crew may abandon ship. A boat left adrift is a prize with nobody guarding it, or bait.",
+    ])
+    st.append(H2("Inside an AI boat"))
+    st += B([
+        "AI crew members stand at stations. When boarded, they take cover, seal doors, try to repair the breach and fight.",
+        "Crew counts follow the class: two on a Sardine, three on a Mako, four or more on a Leviathan.",
+        "Their boats are stolen by the same six steps players use on each other (section 11).",
+    ])
+    st.append(H2("When they board you"))
+    st += B([
+        "A privateer pod clamps to the hull and the damage panel shows which compartment it is cutting into.",
+        "The crew has those seconds to arm, seal doors or recall divers.",
+        "If the boarders take the helm, they sail the boat away. Players still alive can retake it before it leaves the trench.",
+    ])
+    st.append(H2("Scaling to the crew"))
+    st.append(table([
+        ["Players", "AI boats in the trench", "Privateer boarding party", "Loot in wrecks"],
+        ["1", "2", "1", "Base"],
+        ["2", "3", "2", "About 1.5 times base"],
+        ["3", "4", "2", "About 2 times base"],
+        ["4", "5", "3", "About 2.5 times base"],
+    ], [0.8, 1.5, 1.6, 1.6]))
+    st.append(P("Three difficulty settings (calm, standard, hostile) adjust how well AI crews hear, how accurately they shoot and how many there are. Rewards rise with difficulty."))
+
+    # 18 (was 17) --------------------------------------------------
+    st += H1("18. Leviathans and other threats", "The trench itself")
     st.append(table([
         ["Threat", "Behaviour", "How crews deal with it"],
         ["Leviathan", "A creature larger than a Tier 3 boat. Drawn to sustained loud noise. Rams hulls and can crush a small boat.",
          "Go quiet and let it pass; lure it onto a rival with a decoy; drive it off with torpedoes. Killing one is rare and yields trophies."],
-        ["AI salvage crews", "Computer-run boats working wrecks and patrolling. They ping, fight and flee.",
-         "Avoid, rob, or board them. They are the practice targets for stealing boats."],
+        ["AI crews", "Computer-run boats with crews inside; see section 17.",
+         "Avoid, rob, or board them."],
         ["Mines", "Left over around the military wreck; also laid by players.", "Shown by a ping; avoided or detonated at range."],
         ["Pressure and heat", "Depth below rating; vent fields.", "Hull and suit upgrades; staying out."],
     ], [1.0, 2.3, 2.2]))
 
     # 18 -----------------------------------------------------------
-    st += H1("18. Look, sound and interface", "Presentation")
+    st += H1("19. Look, sound and interface", "Presentation")
     st.append(H2("Look"))
     st += B([
         "Interiors are worn industrial steel lit by practical lamps and console glow. Colour carries meaning: white for normal, red for silent, amber and strobe for damage.",
@@ -781,24 +836,26 @@ def build():
     ])
 
     # 19 -----------------------------------------------------------
-    st += H1("19. Game modes", "Ways to play")
+    st += H1("20. Game modes", "Ways to play")
     st.append(table([
         ["Mode", "Description", "Purpose"],
-        ["Co-op raids (PvE)", "One crew against the trench: wrecks, wildlife and AI salvage crews whose boats can be boarded and stolen.",
-         "The first shippable version. Works with a small player base and needs no anti-cheat."],
-        ["Contested raids (PvPvE)", "Four to six player crews in one trench, plus everything in co-op raids.", "The full vision described in this document."],
+        ["Co-op raids (release 1)", "You and up to three friends in one boat against the trench: wrecks, wildlife and AI crews whose boats can be boarded and stolen, and who can board yours.",
+         "The first release. Hosted by a player and joined by invite; no paid servers."],
+        ["Contested raids (release 2)", "Four to six player crews in one trench, plus everything in co-op raids.", "Added once co-op is solid. Needs dedicated servers and anti-cheat."],
         ["Shakedown", "A practice dive in a loaner with nothing at stake.", "Learning the stations and the sonar."],
     ], [1.2, 2.8, 1.5]))
 
     # 20 -----------------------------------------------------------
-    st += H1("20. What it takes to build", "Technical and production")
+    st += H1("21. What it takes to build", "Technical and production")
     st.append(H2("Technology"))
     st += B([
         "<b>Engine:</b> Godot 4, as used by the prototype. It handles the lighting, fog and reflections this look depends on.",
         "<b>Boats as rooms:</b> each submarine interior is simulated as its own stationary space, while the ocean tracks where the boats are. "
         "This avoids the hardest problem in vehicle games, players walking around inside a fast-moving object, and is how the prototype already works.",
-        "<b>Networking:</b> co-op needs a host or a small server per raid. Contested raids need dedicated servers that decide every outcome, so players cannot cheat by editing their own game.",
-        "<b>Online services:</b> accounts through Steam, a database for every player's hangar and stash, matchmaking, and anti-cheat for contested play.",
+        "<b>Networking for co-op:</b> one player's computer hosts the raid and friends join by Steam invite. The host's game decides what happens, which is fine among friends and needs no paid servers.",
+        "<b>Networking for contested play:</b> dedicated servers that decide every outcome, so players cannot cheat by editing their own game.",
+        "<b>Built in from the start:</b> multiplayer is the next thing added to the prototype, before more features. Every later feature has to work for several players, and adding that afterwards would mean rebuilding them.",
+        "<b>Online services:</b> release 1 needs only Steam, for invites and saves. Release 2 adds a database for every player's hangar and stash, matchmaking and anti-cheat.",
     ])
     st.append(H2("Content"))
     st += B([
@@ -815,59 +872,72 @@ def build():
 
     st.append(H2("Build plan"))
     st.append(table([
-        ["Phase", "Goal", "Main features", "Done when"],
-        ["0. Solo slice", "Prove the sonar and the boat", "One interior, sonar helm, one rival, torpedoes, breaches, dock and salvage loop",
+        ["Milestone", "Goal", "Main features", "Done when"],
+        ["M0. Solo slice", "Prove the sonar and the boat", "One interior, sonar helm, one rival, torpedoes, breaches, dock and salvage loop",
          "<b>Built.</b> Automated tests pass; not yet played by a person."],
-        ["1. Solo game", "A complete game for one player", "Diving outside, one full wreck site, AI crews, boarding and stealing an AI boat, drydock, stash, upgrades, three boat classes",
-         "A new player can finish ten raids and wants an eleventh."],
-        ["2. Co-op", "Two to four friends, one boat", "Networking, shared stations, revives, voice, hosting",
-         "Four people complete a raid together without desync."],
-        ["3. Contested", "Crews against crews", "Dedicated servers, matchmaking, anti-cheat, breach pods against players, hot-hull rules, insurance",
-         "Raids fill reliably in a public test."],
-        ["4. Live", "Keep it alive", "New sites, boats, contracts, seasons, balance",
-         "Ongoing."],
-    ], [0.8, 1.15, 2.2, 1.35]))
-    st.append(P("Each phase is a playable game on its own. Phases 0 and 1 need no servers and no other players. The plan gives no dates: "
-                "the pace depends on art, budget and how much playtesting each phase gets."))
+        ["M1. Co-op foundation", "Friends in one boat", "Host and join, crewmates visible to each other, shared helm and stations, breaches and salvage in sync",
+         "Two to four people finish the current raid loop together."],
+        ["M2. Outside the hull", "Diving and wrecks", "Suits, air, swimming, one full wreck site, loot containers, on-foot weapons, AI defenders, downed and revive",
+         "A crew raids a wreck on foot and hauls the loot home."],
+        ["M3. AI crews and boarding", "The signature feature", "AI boats with crews inside, player torpedoes and tether, breach pods, stealing a boat, AI crews boarding the players",
+         "A crew steals an AI boat and extracts it, and can lose theirs the same way."],
+        ["M4. Drydock and economy", "A reason to come back", "Hangar, stash, grid inventory, traders, contracts, three boat classes, upgrades, insurance",
+         "Players finish ten raids and want an eleventh."],
+        ["M5. Content and polish", "Ready to sell", "Three major sites, depth bands, leviathan, events, final sound, tutorial, settings, Steam invites and saves",
+         "<b>Release 1:</b> co-op on Steam."],
+        ["R2. Contested raids", "Crews against crews", "Dedicated servers, matchmaking, anti-cheat, hot-hull rule, queues by crew size",
+         "<b>Release 2.</b> Raids fill reliably in a public test."],
+        ["Live", "Keep it alive", "New sites, boats, contracts, balance", "Ongoing."],
+    ], [1.0, 1.05, 2.2, 1.25]))
+    st.append(P("Every milestone leaves a playable game. M1 to M5 need no paid servers. The plan gives no dates: "
+                "the pace depends on art, budget and how much playtesting each milestone gets."))
 
-    # 21 -----------------------------------------------------------
-    st += H1("21. Feature list and current status", "Checklist")
-    st.append(P("Every feature in this document, with the phase it belongs to and whether it exists today."))
-    rows = [["Feature", "Phase", "Status today"]]
+    # 22 (feature list) --------------------------------------------
+    st += H1("22. Feature list and current status", "Checklist")
+    st.append(P("Every feature in this document, with the milestone it belongs to and whether it exists today."))
+    rows = [["Feature", "Milestone", "Status today"]]
     feats = [
-        ("Walkable submarine interior (control room, passage, dive bay)", "0", "Built"),
-        ("Helm: engine orders, rudder, docking", "0", "Built"),
-        ("Active and passive sonar on an in-world screen", "0", "Built"),
-        ("Noise model and silent running with red lighting", "0", "Built"),
-        ("One rival boat: patrol, investigate, hunt", "0", "Built (AI)"),
-        ("Torpedoes that home on noise", "0", "Built (rival only)"),
-        ("Hull breaches, flooding, welding repairs", "0", "Built"),
-        ("Dock, winch crates aboard, bank at the buoy", "0", "Built"),
-        ("Sinking and respawn", "0", "Built"),
-        ("Depth, ballast and depth bands", "1", "Not built"),
-        ("Diesel and electric drive with battery", "1", "Not built"),
-        ("Compartment and system damage, power routing", "1", "Not built"),
-        ("Leaving the hull: suits, air, swimming", "1", "Not built"),
-        ("Wreck interiors with loot containers and hazards", "1", "Not built"),
-        ("On-foot weapons and tools", "1", "Not built"),
-        ("AI divers, drones, wildlife", "1", "Not built"),
-        ("Player torpedoes, decoys, tether", "1", "Not built"),
-        ("Boarding an AI boat by swimming and cutting in", "1", "Not built"),
-        ("Stealing a boat: lock override, repair, sail out", "1", "Not built"),
-        ("Drydock, hangar, stash, loadouts", "1", "Not built"),
-        ("Grid inventory and secure case", "1", "Not built"),
-        ("Traders, contracts, reputation", "1", "Not built"),
-        ("Three boat classes and upgrade lines", "1", "Not built"),
-        ("Three major sites; raid clock and events", "1", "One placeholder site list only"),
-        ("Leviathan", "1", "Not built"),
-        ("Save data, settings, tutorial", "1", "Basic save only"),
-        ("Final sound and music", "1", "Placeholder, untested by ear"),
-        ("Co-op networking, shared stations, revives, voice", "2", "Not built"),
-        ("Dedicated servers, matchmaking, anti-cheat", "3", "Not built"),
-        ("Breach pods", "3 (AI targets in 1)", "Not built"),
-        ("Hot-hull rule, split-crew extraction, insurance", "3", "Not built"),
-        ("Solo and duo queues", "3", "Not built"),
-        ("Seasons, new content, cosmetics", "4", "Not built"),
+        ("Walkable submarine interior (control room, passage, dive bay)", "M0", "Built"),
+        ("Helm: engine orders, rudder, docking", "M0", "Built"),
+        ("Active and passive sonar on an in-world screen", "M0", "Built"),
+        ("Noise model and silent running with red lighting", "M0", "Built"),
+        ("One rival boat: patrol, investigate, hunt", "M0", "Built (AI)"),
+        ("Torpedoes that home on noise", "M0", "Built (rival only)"),
+        ("Hull breaches, flooding, welding repairs", "M0", "Built"),
+        ("Dock, winch crates aboard, bank at the buoy", "M0", "Built"),
+        ("Sinking and respawn", "M0", "Built"),
+        ("Host and join a raid with friends", "M1", "Not built"),
+        ("Crewmates visible and animated inside the boat", "M1", "Not built"),
+        ("Shared stations kept in sync for every player", "M1", "Not built"),
+        ("Leaving the hull: suits, air, swimming", "M2", "Not built"),
+        ("Wreck interiors with loot containers and hazards", "M2", "Not built"),
+        ("On-foot weapons and tools", "M2", "Not built"),
+        ("AI divers, drones, wildlife", "M2", "Not built"),
+        ("Downed state and revive", "M2", "Not built"),
+        ("AI crews with boats: scavengers, privateers, wardens", "M3", "Not built"),
+        ("Player torpedoes, decoys, tether", "M3", "Not built"),
+        ("Breach pods", "M3", "Not built"),
+        ("Boarding by swimming over and cutting in", "M3", "Not built"),
+        ("Stealing a boat: lock override, repair, sail out", "M3", "Not built"),
+        ("AI crews boarding the players' boat", "M3", "Not built"),
+        ("Compartment and system damage, power routing", "M3", "Not built"),
+        ("Drydock, hangar, stash, loadouts", "M4", "Not built"),
+        ("Grid inventory and secure case", "M4", "Not built"),
+        ("Traders, contracts, reputation", "M4", "Not built"),
+        ("Three boat classes and upgrade lines", "M4", "Not built"),
+        ("Insurance and the loaner", "M4", "Not built"),
+        ("Depth, ballast and depth bands", "M5", "Not built"),
+        ("Diesel and electric drive with battery", "M5", "Not built"),
+        ("Three major sites; raid clock and events", "M5", "One placeholder site list only"),
+        ("Leviathan", "M5", "Not built"),
+        ("Difficulty settings and scaling to crew size", "M5", "Not built"),
+        ("Save data, settings, tutorial", "M5", "Basic save only"),
+        ("Final sound and music", "M5", "Placeholder, untested by ear"),
+        ("Steam invites and cloud saves", "M5", "Not built"),
+        ("Player crews against player crews", "R2", "Not built"),
+        ("Dedicated servers, matchmaking, anti-cheat", "R2", "Not built"),
+        ("Hot-hull rule and queues by crew size", "R2", "Not built"),
+        ("New sites, boats, cosmetics", "Live", "Not built"),
     ]
     for f in feats:
         rows.append(list(f))
@@ -876,34 +946,38 @@ def build():
 
     # 22 -----------------------------------------------------------
     st.append(PageBreak())
-    st += H1("22. Risks and open decisions", "For you to decide")
+    st += H1("23. Risks and open decisions", "For you to decide")
     st.append(P("This document describes the intended game. Rules marked proposed, and every number, are starting points to be changed by playtesting. "
                 "The risks and decisions below are the ones that most affect what gets built."))
     st.append(H2("Main risks"))
     st.append(table([
         ["Risk", "Why it matters", "How the design answers it"],
-        ["Too few players online", "A contested raid needs four to six crews at once. Extraction games die when queues are empty.",
-         "Co-op against AI ships first and stands on its own."],
+        ["Keeping co-op in sync", "Every feature must behave the same for each player. Bugs here feel worse than missing features.",
+         "Built first (M1) and checked with automated multi-player test runs."],
         ["Gear fear", "Losing a boat that took days to build can make players quit.", "Loaner, cheap Tier 1 boats, partial insurance; tuned in playtests."],
-        ["Snowballing", "Strong crews take the best boats and become stronger.", "Lopsided classes, hot-hull rule, stolen boats arrive damaged, separate queues."],
+        ["AI that is fun to fight", "Release 1 depends on computer-run crews feeling like real opponents, at sea and inside a hull.", "They use the same rules as players; three types with clear habits; difficulty settings."],
         ["Waiting in the dark", "Slow travel with nothing happening is dull.", "A compact trench, minor sites on every route, events, sound that always tells a story."],
         ["Art cost", "Characters, creatures and weapons cannot be generated in code.", "Suits hide faces; darkness hides distance; budget for asset packs or an artist."],
-        ["Network complexity", "Players inside moving vehicles is a hard problem.", "Boats are simulated as stationary rooms."],
-        ["The name", "<i>Marauders</i> is an existing extraction game about boarding and stealing ships. A similar name invites confusion and possible legal trouble.",
-         "Treat the current title as a placeholder and choose a new one before any public page."],
-    ], [1.1, 2.1, 2.3]))
-    st.append(H2("Decisions needed"))
+        ["Too few players online (release 2)", "A contested raid needs four to six crews at once. Extraction games die when queues are empty.",
+         "Release 1 needs only you and your friends, and builds the audience first."],
+        ["Snowballing (release 2)", "Strong crews take the best boats and become stronger.", "Lopsided classes, hot-hull rule, stolen boats arrive damaged, separate queues."],
+        ["The name", "Prize Crew has only had a web search. It has not been checked against trademarks or the Steam store.",
+         "Check Steam, the trademark register and the web address before any public page."],
+    ], [1.2, 2.1, 2.2]))
+    st.append(H2("Decisions"))
     st.append(table([
-        ["Decision", "Options", "Recommendation"],
-        ["Final name", "Keep the working title, or pick a new one", "Pick a new one"],
-        ["First release", "Co-op against AI, or contested play from the start", "Co-op first"],
-        ["Business model", "One-time purchase, or free with cosmetics", "One-time purchase: no need for a huge audience"],
-        ["Wipes", "Seasonal resets of hangars, or permanent progress", "Permanent in co-op; decide for contested play later"],
-        ["Scuttling", "May owners destroy their own boat to deny it?", "No: it removes the prize. Shooting out consoles is enough"],
-        ["Friendly fire", "On or off inside a crew", "On in contested raids, off in co-op"],
-        ["Crews per raid", "Four, five or six", "Start at four and raise it if raids feel empty"],
-        ["Art budget", "Free assets only, bought packs, or a hired artist", "Bought packs for Phase 1; revisit before Phase 3"],
-    ], [1.15, 2.4, 1.95]))
+        ["Decision", "Position", "Status"],
+        ["Release order", "Co-op against AI crews first, then crews against crews", "<b>Decided</b>"],
+        ["Name", "Prize Crew", "<b>Chosen</b> as working title; legal check to do"],
+        ["Co-op money and boats", "Cargo money split equally; a stolen boat goes to whoever holds its helm at extraction (section 16)", "Proposed; needs your approval"],
+        ["Bringing back the dead", "Once per raid at the med station, co-op only", "Proposed; needs your approval"],
+        ["Business model", "One-time purchase, no pay-to-win", "Recommended; open"],
+        ["Early access", "Sell from M4 while M5 content is added, or wait for the full release 1", "Open"],
+        ["Scuttling", "Owners may not destroy their own boat to deny it", "Recommended; open"],
+        ["Wipes (release 2)", "Seasonal resets of hangars, or permanent progress", "Open; decide before release 2"],
+        ["Player crews per raid (release 2)", "Start at four and raise it if raids feel empty", "Recommended; open"],
+        ["Art budget", "Bought asset packs up to M4; revisit before release", "Recommended; open"],
+    ], [1.35, 2.6, 1.55]))
 
     doc = Doc(OUT)
     doc.multiBuild(st)

@@ -260,7 +260,7 @@ func _build_hud() -> void:
 	fade.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	root.add_child(fade)
 
-	title_box = _overlay(root, "BLACK TRENCH", "working title  ·  solo salvage prototype",
+	title_box = _overlay(root, "PRIZE CREW", "working title  ·  solo prototype",
 		"You are alone on a small salvage sub in a dark trench.\n\n"
 		+ "WASD move   ·   mouse look   ·   SHIFT hurry   ·   E use / hold\n"
 		+ "At the helm:  W/S engine   A/D rudder   SPACE ping   R silent running   F dock\n\n"
