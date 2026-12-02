@@ -10,7 +10,7 @@ extends Node3D
 ## Run:        godot --path . res://game/sub.tscn
 ## Host/join:  ... -- --host      |  ... -- --join=192.168.1.20
 ##             (add --profile=name to run two copies on one computer)
-## Stills:     ... -- --shot=control|helm|bow|buoy|rock|bay|flood|silent|crew --out=/abs/file.png --frames=30
+## Stills:     ... -- --shot=control|helm|bow|buoy|buoy_ext|rock|leviathan|bay|flood|silent|crew --out=/abs/file.png --frames=30
 ## Logic test: godot --headless --path . res://game/sub.tscn -- --selftest
 
 enum Mode { TITLE, WALK, HELM, PAUSED, SUNK }
@@ -1383,10 +1383,44 @@ func _setup_shot() -> void:
 			_enter_helm()
 			player.cam.fov = 78.0
 		"bay":
-			player.global_position = Vector3(-0.2, 0.05, 5.6)
-			player.yaw = deg_to_rad(182.0)
-			player.pitch = deg_to_rad(-6.0)
+			player.global_position = Vector3(0.35, 0.05, 5.45)
+			player.yaw = deg_to_rad(184.0)
+			player.pitch = deg_to_rad(-7.0)
+			player.cam.fov = 80.0
 			sim.cargo = [300, 420, 380, 500, 610]
+			ui.visible = false
+		"leviathan":
+			# At the helm in open water, with something vast crossing ahead.
+			_quiet_scene()
+			sim.pos = Vector2(0, -1250)
+			sim.heading = PI
+			var ahead := OceanSim.fwd(sim.heading)
+			var right := OceanSim.fwd(sim.heading + PI * 0.5)
+			ocean.show_leviathan(sim.pos + ahead * 30.0 + right * 5.0, 1.0, sim.heading + deg_to_rad(122.0), -5.0)
+			# A faint glow in the water beyond it, so its bulk reads as a shape.
+			var back := OmniLight3D.new()
+			back.light_color = Color(0.2, 0.75, 0.85)
+			back.light_energy = 5.0
+			back.omni_range = 70.0
+			back.omni_attenuation = 0.8
+			back.light_volumetric_fog_energy = 4.0
+			back.position = OceanView.to3(sim.pos + ahead * 78.0 - right * 22.0, 9.0)
+			ocean.root.add_child(back)
+			_enter_helm()
+			player.cam.fov = 78.0
+			ui.visible = false
+		"buoy_ext":
+			# Outside the hull, between the boat and the buoy.
+			_quiet_scene()
+			var b3 := OceanView.to3(sim.buoy + OceanView.BUOY_OFFSET, 0.0)
+			var c := Camera3D.new()
+			var from := b3 + Vector3(-9.5, -1.5, 17.0)
+			c.transform = Transform3D(Basis.looking_at((b3 + Vector3(1.0, 3.6, 0)) - from, Vector3.UP), from)
+			c.fov = 56.0
+			c.far = 500.0
+			ocean.root.add_child(c)
+			c.current = true
+			ui.visible = false
 		"flood":
 			player.global_position = Vector3(-0.5, 0.05, -0.9)
 			player.yaw = deg_to_rad(-70.0)
@@ -1442,10 +1476,26 @@ func _setup_shot() -> void:
 			player.yaw = deg_to_rad(-12.0)
 			player.pitch = deg_to_rad(-4.0)
 	player.frozen = true
-	if shot != "helm" and shot != "buoy" and shot != "rock":
+	if shot != "helm" and shot != "buoy" and shot != "rock" and shot != "leviathan":
 		player.rotation.y = player.yaw
 		player.cam.rotation = Vector3(player.pitch, 0, 0)
 	sim.events.clear()
+
+
+## For stills: the boat stopped at the buoy with the rival far away.
+func _quiet_scene() -> void:
+	sim.pos = sim.buoy
+	sim.heading = 0.0
+	sim.speed = 0.0
+	sim.step_i = 1
+	sim.cargo.clear()
+	sim.torpedoes.clear()
+	sim.rival["pos"] = Vector2(1400, 1400)
+	sim.rival["state"] = OceanSim.Rival.PATROL
+	sim.rival["known_t"] = 999.0
+	sim.rival["ping_t"] = 999.0
+	sim.log_lines.clear()
+	alert_t = 0.0
 
 
 func _process(_delta: float) -> void:

@@ -24,6 +24,8 @@ static func create(index: int, crew_name: String) -> CrewAvatar:
 	var a := CrewAvatar.new()
 	a.body = Humanoid.create(MODELS[index % MODELS.size()])
 	a.add_child(a.body)
+	# Crew are seen in their dive suits: faces stay hidden, lamps off aboard.
+	DiverSuit.dress(a.body, false)
 	a.label = Label3D.new()
 	a.label.text = crew_name
 	a.label.font_size = 40
@@ -31,7 +33,7 @@ static func create(index: int, crew_name: String) -> CrewAvatar:
 	a.label.billboard = BaseMaterial3D.BILLBOARD_ENABLED
 	a.label.modulate = Color(0.6, 1.0, 0.9, 0.9)
 	a.label.outline_size = 8
-	a.label.position = Vector3(0, 2.0, 0)
+	a.label.position = Vector3(0, 2.18, 0)
 	a.add_child(a.label)
 	return a
 

@@ -56,6 +56,7 @@ func _ready() -> void:
 	_build_control_room()
 	_build_passage()
 	_build_dive_bay()
+	_dress_dive_bay()
 	_build_services()
 	_build_lights()
 	_build_water()
@@ -424,7 +425,7 @@ func _build_dive_bay() -> void:
 	wm.metallic = 0.2
 	wm.emission_enabled = true
 	wm.emission = Color(0.0, 0.25, 0.3)
-	wm.emission_energy_multiplier = 0.5
+	wm.emission_energy_multiplier = 0.1
 	disc.material_override = wm
 	disc.position = pool + Vector3(0, 0.012, 0)
 	add_child(disc)
@@ -483,7 +484,7 @@ func _build_dive_bay() -> void:
 
 	k.prop("metal_tool_chest", Vector3(1.75, 0, 10.4), 200)
 	k.prop("propane_tank", Vector3(1.3, 0, 10.55), 0)
-	k.prop("old_military_crate", Vector3(-1.2, 0, 10.35), 95, 0.9)
+	k.prop("old_military_crate", Vector3(-0.85, 0, 10.4), 95, 0.9)
 	k.prop("industrial_pastic_container", Vector3(1.8, 0, 5.75), 10)
 	k.prop("korean_fire_extinguisher_01", Vector3(-ROOM_W + 0.2, 0.0, 5.5), 80)
 	k.prop("utility_box_02", Vector3(ROOM_W - 0.3, 0, 9.3), -90, 0.9)
@@ -497,6 +498,112 @@ func _build_dive_bay() -> void:
 		{"pos": Vector3(ROOM_W - 0.02, 1.45, 10.0), "normal": Vector3(-1, 0, 0), "room": "DIVE BAY"},
 		{"pos": Vector3(-0.9, 1.5, Z_STERN - 0.02), "normal": Vector3(0, 0, -1), "room": "DIVE BAY"},
 	]
+
+
+func _sign(text: String, sub: String, pos: Vector3, yaw_deg: float, danger: bool) -> void:
+	var holder := Node3D.new()
+	holder.position = pos
+	holder.rotation_degrees.y = yaw_deg
+	add_child(holder)
+	k.box(Vector3(0.66, 0.4, 0.015), Vector3.ZERO, Mats.solid(Color(0.62, 0.6, 0.52), 0.6), false, holder)
+	if danger:
+		k.box(Vector3(0.6, 0.13, 0.016), Vector3(0, 0.115, 0.002), Mats.solid(Color(0.55, 0.08, 0.05), 0.6), false, holder)
+	for row in [[text, 0.115, 44, Color(0.9, 0.88, 0.8) if danger else Color(0.08, 0.08, 0.08)], [sub, -0.06, 38, Color(0.08, 0.08, 0.08)]]:
+		var l := Label3D.new()
+		l.text = row[0]
+		l.font_size = row[2]
+		l.pixel_size = 0.0028
+		l.modulate = row[3]
+		l.outline_size = 0
+		l.shaded = true
+		l.position = Vector3(0, row[1], 0.012)
+		holder.add_child(l)
+
+
+func _caged_lamp(pos: Vector3, normal: Vector3) -> void:
+	var m := Mats.emissive(Color(1.0, 0.86, 0.6), 4.5)
+	k.box(Vector3(0.13, 0.2, 0.13), pos + normal * 0.09, m, false, null, false)
+	k.box(Vector3(0.2, 0.05, 0.2), pos + normal * 0.09 + Vector3(0, 0.13, 0), _dark)
+	for i in 4:
+		var a := i * PI * 0.5
+		k.box(Vector3(0.012, 0.22, 0.012), pos + normal * 0.09 + Vector3(cos(a) * 0.085, 0, sin(a) * 0.085), _dark)
+	_glow(pos + normal * 0.35, Color(1.0, 0.84, 0.58), 0.55, 3.6)
+
+
+## Fittings that make the bay a working space: the hoist over the moon pool,
+## grating, caged lamps, red strip lights, lockers, signs and a spare suit.
+func _dress_dive_bay() -> void:
+	var pz := 8.4
+	var yellow := Mats.rough(Color(0.5, 0.36, 0.05), 0.6, 1.4)
+	var steel := k.metal(Color(0.2, 0.2, 0.21), 0.45)
+	# Hoist: overhead rails, a trolley, the winch between two cheek plates.
+	for sx in [-0.5, 0.5]:
+		k.box(Vector3(0.1, 0.12, 4.8), Vector3(sx, CEIL - 0.1, pz), steel)
+	k.box(Vector3(1.3, 0.1, 0.9), Vector3(0, CEIL - 0.2, pz), steel)
+	for sx in [-1.0, 1.0]:
+		k.box(Vector3(0.16, 0.66, 0.84), Vector3(sx * 0.56, CEIL - 0.56, pz), yellow)
+		k.box(Vector3(0.17, 0.12, 0.86), Vector3(sx * 0.56, CEIL - 0.86, pz), k.hazard_material())
+	k.cyl(0.25, 0.96, Vector3(0, CEIL - 0.54, pz), Vector3(1, 0, 0), Mats.solid(Color(0.03, 0.03, 0.03), 0.55, 0.4), null, 24)
+	k.box(Vector3(1.0, 0.1, 0.84), Vector3(0, CEIL - 0.26, pz), yellow)
+	# The hook block hanging over the pool.
+	for sx in [-0.15, 0.15]:
+		k.cyl(0.012, 0.52, Vector3(sx, 1.67, pz), Vector3(0, 1, 0), steel)
+	k.box(Vector3(0.52, 0.38, 0.24), Vector3(0, 1.25, pz), yellow)
+	k.box(Vector3(0.54, 0.09, 0.26), Vector3(0, 1.08, pz), k.hazard_material())
+	k.cyl(0.11, 0.3, Vector3(0, 1.27, pz), Vector3(0, 0, 1), steel)
+	var hook := MeshInstance3D.new()
+	var tor := TorusMesh.new()
+	tor.inner_radius = 0.075
+	tor.outer_radius = 0.12
+	hook.mesh = tor
+	hook.material_override = k.metal(Color(0.3, 0.2, 0.12), 0.5)
+	hook.rotation_degrees.x = 90.0
+	hook.position = Vector3(0, 0.93, pz)
+	add_child(hook)
+	# Deck grating round the pool: slats over a dark well.
+	var slat := k.metal(Color(0.1, 0.1, 0.105), 0.55)
+	var well := Mats.solid(Color(0.01, 0.01, 0.012), 0.9)
+	for panel in [[Vector3(0, 0, pz - 1.35), Vector3(3.3, 0, 0.6), true], [Vector3(0, 0, pz + 1.35), Vector3(3.3, 0, 0.6), true],
+			[Vector3(-1.38, 0, pz), Vector3(0.55, 0, 2.0), false], [Vector3(1.38, 0, pz), Vector3(0.55, 0, 2.0), false]]:
+		var c: Vector3 = panel[0]
+		var sz: Vector3 = panel[1]
+		k.box(Vector3(sz.x, 0.006, sz.z), c + Vector3(0, 0.004, 0), well, false, null, false)
+		var along_x: bool = panel[2]
+		var count := int((sz.z if along_x else sz.x) / 0.09)
+		for i in count:
+			var off := (i - (count - 1) * 0.5) * 0.09
+			if along_x:
+				k.box(Vector3(sz.x, 0.03, 0.035), c + Vector3(0, 0.02, off), slat, false, null, false)
+			else:
+				k.box(Vector3(0.035, 0.03, sz.z), c + Vector3(off, 0.02, 0), slat, false, null, false)
+	# Caged lamps and red strip lights.
+	_caged_lamp(Vector3(-ROOM_W, 2.05, 5.75), Vector3(1, 0, 0))
+	_caged_lamp(Vector3(-ROOM_W, 2.05, 10.2), Vector3(1, 0, 0))
+	_caged_lamp(Vector3(ROOM_W, 2.05, 8.75), Vector3(-1, 0, 0))
+	var red := Mats.emissive(Color(1.0, 0.1, 0.06), 6.0)
+	for sx in [-1.25, 1.25]:
+		k.box(Vector3(0.55, 0.07, 0.05), Vector3(sx, 2.12, Z_STERN - 0.03), red, false, null, false)
+	k.box(Vector3(0.05, 0.07, 0.55), Vector3(ROOM_W - 0.03, 2.12, 10.1), red, false, null, false)
+	_glow(Vector3(0.9, 2.0, Z_STERN - 0.6), Color(1.0, 0.12, 0.07), 0.7, 4.2)
+	# Lockers by the forward bulkhead, hanging chains, and signs.
+	for i in 2:
+		k.box(Vector3(0.52, 1.86, 0.5), Vector3(-1.72 + i * 0.55, 0.93, Z_BH2 + 0.43), _frame)
+		k.box(Vector3(0.02, 0.1, 0.02), Vector3(-1.56 + i * 0.55, 1.05, Z_BH2 + 0.69), k.metal(Color(0.5, 0.5, 0.5), 0.3))
+		for v in 3:
+			k.box(Vector3(0.3, 0.012, 0.012), Vector3(-1.72 + i * 0.55, 1.55 + v * 0.05, Z_BH2 + 0.685), _dark)
+	k.collider(Vector3(1.1, 1.86, 0.5), Vector3(-1.45, 0.93, Z_BH2 + 0.43))
+	for cx in [-0.95, -1.25]:
+		k.cyl(0.014, 1.05, Vector3(cx, CEIL - 0.6, 6.9 + cx * 0.3), Vector3(0, 1, 0), _dark)
+	_sign("DANGER", "DIVE BAY", Vector3(ROOM_W - 0.012, 1.78, 5.85), -90.0, true)
+	_sign("SECURE", "GEAR", Vector3(-0.9, 2.12, Z_BH2 + 0.165), 0.0, false)
+	_sign("DANGER", "KEEP CLEAR OF POOL", Vector3(-1.35, 1.75, Z_STERN - 0.012), 180.0, true)
+	# A spare suit standing ready in the corner.
+	var spare := Humanoid.create("res://assets/characters/player.glb")
+	spare.position = Vector3(-1.72, 0.0, 10.55)
+	spare.face(Vector3(0.7, 0, -1.0))
+	add_child(spare)
+	DiverSuit.dress(spare, false)
+	spare.play("idle_subtle")
 
 
 func _build_services() -> void:

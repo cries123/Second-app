@@ -73,6 +73,8 @@ before the boat floods.
   - `sub_interior.gd` — the walkable interior, built in code.
   - `sub_game.gd` — ties it together: stations, leaks, HUD, audio, and co-op (the host owns the simulation; others mirror it).
   - `crew_avatar.gd` — other players as characters aboard.
+  - `diver_suit.gd` — the heavy dive suit, built from simple shapes on the character skeleton; crewmates wear it.
+- `showcase/targets.tscn` — stills built toward the concept targets in `docs/concepts` (dive suit in an airlock, vault door and drone).
 - `showcase/corridor.tscn` — an earlier graphics test scene.
 - `assets/` — CC0 models and textures; see `assets/CREDITS.md`.
 - `tools/fetch_polyhaven.py` — re-downloads the Poly Haven assets.

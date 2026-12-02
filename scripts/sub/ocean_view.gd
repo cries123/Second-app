@@ -18,6 +18,7 @@ var snow: GPUParticles3D
 var snow_mat: ParticleProcessMaterial
 var buoy_light: OmniLight3D
 var buoy_glow: StandardMaterial3D
+var leviathan: Node3D
 var built_seed := -1
 var _t := 0.0
 var _rock_meshes: Array[ArrayMesh] = []
@@ -67,9 +68,21 @@ func _ready() -> void:
 	snow.position = Vector3(0, 1.6, -23.5)
 	snow.visibility_aabb = AABB(Vector3(-30, -20, -40), Vector3(60, 40, 90))
 	var q := QuadMesh.new()
-	q.size = Vector2(0.045, 0.045)
+	q.size = Vector2(0.05, 0.05)
+	var dot_grad := Gradient.new()
+	dot_grad.set_color(0, Color(1, 1, 1, 1))
+	dot_grad.set_color(1, Color(1, 1, 1, 0))
+	var dot := GradientTexture2D.new()
+	dot.gradient = dot_grad
+	dot.fill = GradientTexture2D.FILL_RADIAL
+	dot.fill_from = Vector2(0.5, 0.5)
+	dot.fill_to = Vector2(1.0, 0.5)
+	dot.width = 32
+	dot.height = 32
 	var qm := StandardMaterial3D.new()
 	qm.albedo_color = Color(0.9, 0.92, 0.85)
+	qm.albedo_texture = dot
+	qm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
 	qm.roughness = 1.0
 	qm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
 	qm.emission_enabled = true
@@ -203,6 +216,7 @@ func build(sim: OceanSim, seed_v: int) -> void:
 		_build_wreck(w)
 	_build_buoy(sim.buoy + BUOY_OFFSET)
 	_build_rival()
+	_build_leviathan()
 	torp_nodes.clear()
 	for i in 6:
 		var t := Node3D.new()
@@ -298,8 +312,38 @@ func _build_buoy(at: Vector2) -> void:
 		n.add_child(holder)
 		_box(Vector3(0.14, 0.14, foot.distance_to(top)), Vector3.ZERO, dark, holder)
 	_box(Vector3(0.18, 60.0, 0.18), Vector3(0, 37.0, 0), dark, n)
+	# Embers and silt drifting off the tower.
+	var sparks := GPUParticles3D.new()
+	var spm := ParticleProcessMaterial.new()
+	spm.emission_shape = ParticleProcessMaterial.EMISSION_SHAPE_SPHERE
+	spm.emission_sphere_radius = 3.0
+	spm.direction = Vector3(-0.6, 0.5, 0.3)
+	spm.spread = 60.0
+	spm.gravity = Vector3(0, 0.15, 0)
+	spm.initial_velocity_min = 0.2
+	spm.initial_velocity_max = 1.4
+	spm.scale_min = 0.4
+	spm.scale_max = 1.6
+	sparks.process_material = spm
+	sparks.amount = 260
+	sparks.lifetime = 5.0
+	sparks.preprocess = 5.0
+	sparks.position = Vector3(0, 2.0, 0)
+	sparks.gi_mode = GeometryInstance3D.GI_MODE_DISABLED
+	var sq := QuadMesh.new()
+	sq.size = Vector2(0.07, 0.07)
+	var sqm := StandardMaterial3D.new()
+	sqm.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	sqm.albedo_color = Color(2.2, 1.1, 0.3)
+	sqm.albedo_texture = dot_tex()
+	sqm.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	sqm.billboard_mode = BaseMaterial3D.BILLBOARD_PARTICLES
+	sq.material = sqm
+	sparks.draw_pass_1 = sq
+	n.add_child(sparks)
 	buoy_light = _glow(Vector3(0, 2.6, 2.8), Color(1.0, 0.55, 0.15), 6.0, 38.0, n)
-	_glow(Vector3(0, 2.6, -2.8), Color(1.0, 0.55, 0.15), 3.0, 22.0, n)
+	buoy_light.light_volumetric_fog_energy = 0.7
+	_glow(Vector3(0, 2.6, -2.8), Color(1.0, 0.55, 0.15), 3.0, 22.0, n).light_volumetric_fog_energy = 0.5
 
 
 func _build_rival() -> void:
@@ -315,6 +359,102 @@ func _build_rival() -> void:
 	_lamp(Vector3(0, 5.4, -2.0), Color(1.0, 0.12, 0.08), rival_node, 6.0, 0.3)
 	_lamp(Vector3(1.9, 1.2, -9.0), Color(1.0, 0.9, 0.7), rival_node, 4.0, 0.4)
 	_lamp(Vector3(-1.9, 1.2, -9.0), Color(1.0, 0.9, 0.7), rival_node, 4.0, 0.4)
+
+
+## The trench's apex predator: a long, spined body with a heavy jaw. Built
+## dark so that all the crew usually sees is a shape at the edge of the
+## lights and the glow along its flanks. Hidden until placed.
+func _build_leviathan() -> void:
+	leviathan = Node3D.new()
+	leviathan.visible = false
+	root.add_child(leviathan)
+	var hide := Mats.solid(Color(0.045, 0.055, 0.06), 0.38, 0.3)
+	var glowm := Mats.emissive(Color(0.25, 0.95, 1.0), 7.0)
+	var tooth := Mats.solid(Color(0.3, 0.31, 0.27), 0.5)
+	var sm := SphereMesh.new()
+	sm.radius = 1.0
+	sm.height = 2.0
+	sm.radial_segments = 20
+	sm.rings = 10
+	var cone := CylinderMesh.new()
+	cone.top_radius = 0.0
+	cone.bottom_radius = 1.0
+	cone.height = 1.0
+	cone.radial_segments = 7
+	var rng := RandomNumberGenerator.new()
+	rng.seed = 5150
+	# Body: a chain of overlapping segments on an S-curve, head at +Z.
+	var n_seg := 20
+	for i in n_seg:
+		var t := float(i) / (n_seg - 1)
+		var r := lerpf(5.4, 0.7, pow(t, 0.85)) * (1.0 + 0.18 * sin(t * 9.0))
+		var p := Vector3(sin(t * 4.2 + 0.4) * 6.0, sin(t * 5.0) * 2.4 + t * 5.0, -t * 66.0)
+		_add(sm, hide, leviathan, p, Vector3(r, r * 0.86, 4.2)).cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON
+		# Dorsal spines, swept back.
+		for sp in 3:
+			var sh := r * rng.randf_range(0.55, 1.15)
+			_add(cone, hide, leviathan, p + Vector3(rng.randf_range(-0.35, 0.35) * r, r * 0.8 + sh * 0.3, rng.randf_range(-1.6, 1.6)),
+				Vector3(r * 0.2, sh, r * 0.2), Vector3(-38.0 + rng.randf_range(-10, 10), 0, rng.randf_range(-14, 14)))
+		# Ragged scales along the flanks.
+		for side in [-1.0, 1.0]:
+			for sp in 2:
+				var sh2 := r * rng.randf_range(0.3, 0.6)
+				_add(cone, hide, leviathan, p + Vector3(side * r * 0.9, rng.randf_range(-0.3, 0.5) * r, rng.randf_range(-1.6, 1.6)),
+					Vector3(r * 0.14, sh2, r * 0.14), Vector3(-50.0, 0, -side * 70.0))
+			# Broken lines of light down each side.
+			if rng.randf() < 0.8:
+				var gl := _add(_mat_cache["unit_box"], glowm, leviathan, p + Vector3(side * r * 0.97, rng.randf_range(-0.35, 0.25) * r, rng.randf_range(-1.0, 1.0)),
+					Vector3(0.12, rng.randf_range(0.18, 0.4), rng.randf_range(1.2, 3.0)), Vector3(0, 0, rng.randf_range(-20, 20)))
+				gl.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	# Head and jaws.
+	_add(sm, hide, leviathan, Vector3(0.5, 0.6, 5.0), Vector3(5.0, 3.9, 7.5))
+	_add(sm, hide, leviathan, Vector3(0.5, 0.9, 11.5), Vector3(3.5, 1.9, 6.5))
+	var jaw := Node3D.new()
+	jaw.position = Vector3(0.5, -1.4, 6.0)
+	jaw.rotation_degrees.x = 27.0
+	leviathan.add_child(jaw)
+	_add(sm, hide, jaw, Vector3(0, -0.4, 5.2), Vector3(3.2, 1.3, 6.0))
+	for i in 11:
+		var tz := 1.5 + i * 0.95
+		var tx := 3.0 - i * 0.16
+		for side in [-1.0, 1.0]:
+			_add(cone, tooth, leviathan, Vector3(0.5 + side * tx, -0.55, 6.0 + tz), Vector3(0.26, rng.randf_range(1.0, 1.9), 0.26), Vector3(180, 0, 0))
+			_add(cone, tooth, jaw, Vector3(side * (tx - 0.2), 0.85, tz), Vector3(0.24, rng.randf_range(0.9, 1.6), 0.24))
+	# Crown of horns and the eyes.
+	for i in 9:
+		_add(cone, hide, leviathan, Vector3(0.5 + rng.randf_range(-3.2, 3.2), 3.4 + rng.randf_range(0, 0.8), 2.0 + rng.randf_range(-3.0, 4.0)),
+			Vector3(0.5, rng.randf_range(2.0, 4.2), 0.5), Vector3(-48.0 + rng.randf_range(-12, 12), 0, rng.randf_range(-22, 22)))
+	for side in [-1.0, 1.0]:
+		var eye := _add(sm, glowm, leviathan, Vector3(0.5 + side * 3.9, 1.9, 8.6), Vector3(0.34, 0.26, 0.5))
+		eye.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		for g in 5:
+			var gl2 := _add(_mat_cache["unit_box"], glowm, leviathan, Vector3(0.5 + side * (4.3 - g * 0.25), 0.4 - g * 0.25, 4.0 + g * 1.5),
+				Vector3(0.1, 0.22, 1.1), Vector3(0, 0, side * 20.0))
+			gl2.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+
+
+func dot_tex() -> GradientTexture2D:
+	if not _mat_cache.has("dot"):
+		var g := Gradient.new()
+		g.set_color(0, Color(1, 1, 1, 1))
+		g.set_color(1, Color(1, 1, 1, 0))
+		var t := GradientTexture2D.new()
+		t.gradient = g
+		t.fill = GradientTexture2D.FILL_RADIAL
+		t.fill_from = Vector2(0.5, 0.5)
+		t.fill_to = Vector2(1.0, 0.5)
+		t.width = 32
+		t.height = 32
+		_mat_cache["dot"] = t
+	return _mat_cache["dot"]
+
+
+## Puts the leviathan in the water. `heading` is clockwise from north, like
+## the boats; `pitch_deg` tips its tail up or down.
+func show_leviathan(at: Vector2, height: float, heading: float, pitch_deg: float = 0.0) -> void:
+	leviathan.visible = true
+	leviathan.position = to3(at, height)
+	leviathan.rotation = Vector3(deg_to_rad(pitch_deg), PI - heading, 0)
 
 
 # ------------------------------------------------------------------ per frame
@@ -337,8 +477,8 @@ func update(sim: OceanSim, delta: float) -> void:
 			t.visible = false
 	# The buoy's beacon pulses.
 	var pulse := 0.55 + 0.45 * sin(_t * 2.4)
-	buoy_light.light_energy = 3.0 + 6.0 * pulse
-	buoy_glow.emission_energy_multiplier = 3.0 + 7.0 * pulse
+	buoy_light.light_energy = 2.5 + 4.5 * pulse
+	buoy_glow.emission_energy_multiplier = 1.6 + 3.2 * pulse
 	# Snow streams past faster as the boat gathers way.
 	var sp := sim.speed
 	snow_mat.direction = Vector3(0, 0, 1.0 if sp >= 0.0 else -1.0)
