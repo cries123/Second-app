@@ -10,7 +10,12 @@ released under **CC0 1.0 Universal** (public domain).
 The files were converted for Godot: meshopt compression removed and vertex
 data de-quantized with glTF-Transform. No other changes.
 
-## Everything else
+## Sound effects, city materials and level geometry
 
-Textures, materials, sound effects and level geometry are generated in code
-at runtime; there are no other third-party asset files.
+Generated in code at runtime; no asset files.
+
+## Scanned surfaces and props (showcase scene)
+
+`assets/polyhaven/` holds textures and models from [Poly Haven](https://polyhaven.com),
+all released under **CC0 1.0 Universal** (public domain). They are fetched by
+`tools/fetch_polyhaven.py`, which lists every asset by name.
