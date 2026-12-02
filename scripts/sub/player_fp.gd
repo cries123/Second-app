@@ -32,7 +32,7 @@ func _ready() -> void:
 	cam.position.y = EYE
 	cam.fov = 72.0
 	cam.near = 0.04
-	cam.far = 60.0
+	cam.far = 500.0
 	add_child(cam)
 	cam.current = true
 

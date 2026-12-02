@@ -15,6 +15,9 @@ var sim: OceanSim
 var font: Font
 var sweep := 0.0
 var hint := ""
+## "full" (one big screen), "scope" (round scope only) or "status" (read-outs only).
+var layout := "full"
+var font_scale := 1.0
 var objective := ""
 
 
@@ -29,13 +32,20 @@ func _process(delta: float) -> void:
 
 
 func _text(p: Vector2, s: String, size: int, col: Color, align: int = HORIZONTAL_ALIGNMENT_LEFT, width: float = -1.0) -> void:
-	draw_string(font, p, s, align, width, size, col)
+	draw_string(font, p, s, align, width, int(size * font_scale), col)
 
 
 func _draw() -> void:
 	var sz := size
 	draw_rect(Rect2(Vector2.ZERO, sz), BG)
 	if sim == null:
+		return
+	if layout == "scope":
+		var r := minf(sz.x, sz.y) * 0.43
+		_draw_scope(sz * 0.5, r, r / OceanSim.PING_RANGE)
+		return
+	if layout == "status":
+		_draw_status(Rect2(24.0, 16.0, sz.x - 48.0, sz.y - 32.0))
 		return
 	var scope_r := minf(sz.y * 0.46, sz.x * 0.33)
 	var c := Vector2(scope_r + 34.0, sz.y * 0.5)
@@ -154,6 +164,57 @@ func _bar(rect: Rect2, frac: float, col: Color, label: String, value: String) ->
 	draw_rect(rect, Color(0.03, 0.12, 0.12))
 	draw_rect(Rect2(rect.position, Vector2(rect.size.x * clampf(frac, 0.0, 1.0), rect.size.y)), col)
 	draw_rect(rect, Color(GRID, 0.9), false, 1.5)
+
+
+## Compact read-out for the dash screen beside the scope.
+func _draw_status(rect: Rect2) -> void:
+	var x := rect.position.x
+	var y := rect.position.y + 30.0
+	var w := rect.size.x
+	var mode := "DOCKED" if not sim.docked.is_empty() else ("SILENT RUNNING" if sim.silent else "UNDERWAY")
+	_text(Vector2(x, y), mode, 30, RED if sim.silent else PHOS)
+	_text(Vector2(x, y), "HDG %03d" % (int(round(rad_to_deg(wrapf(sim.heading, 0.0, TAU)))) % 360), 30, PHOS, HORIZONTAL_ALIGNMENT_RIGHT, w)
+	y += 16.0
+	draw_line(Vector2(x, y), Vector2(x + w, y), GRID, 2.0)
+	y += 44.0
+	var n := OceanSim.STEP_NAMES.size()
+	var bw := w / n
+	for i in n:
+		var r2 := Rect2(x + i * bw + 3.0, y - 30.0, bw - 6.0, 40.0)
+		var on := i == sim.step_i
+		draw_rect(r2, PHOS if on else Color(0.03, 0.12, 0.12))
+		draw_rect(r2, GRID, false, 2.0)
+		_text(r2.position + Vector2(0, 29), OceanSim.STEP_NAMES[i], 22, BG if on else DIM, HORIZONTAL_ALIGNMENT_CENTER, r2.size.x)
+	y += 58.0
+	var noise := sim.noise()
+	var ncol := PHOS if noise < 0.25 else (AMBER if noise < 0.6 else RED)
+	_wide_bar(Rect2(x, y, w, 18.0), noise, ncol, "NOISE", "heard at %dm" % int(sim.detect_radius()))
+	y += 58.0
+	_wide_bar(Rect2(x, y, w, 18.0), sim.flood, Color(0.3, 0.6, 1.0) if sim.flood < 0.5 else RED, "FLOODING", "%d%%" % int(sim.flood * 100.0))
+	y += 58.0
+	_wide_bar(Rect2(x, y, w, 18.0), float(sim.cargo.size()) / OceanSim.CARGO_MAX, AMBER, "CARGO %d/%d" % [sim.cargo.size(), OceanSim.CARGO_MAX], Game.money(sim.cargo_value()))
+	y += 44.0
+	draw_line(Vector2(x, y), Vector2(x + w, y), GRID, 2.0)
+	y += 30.0
+	if hint != "":
+		_text(Vector2(x, y), hint, 23, AMBER)
+		y += 30.0
+	var lines := sim.log_lines
+	var first := maxi(0, lines.size() - 4)
+	for i in range(first, lines.size()):
+		var a := 0.4 + 0.6 * float(i - first + 1) / maxf(1.0, float(lines.size() - first))
+		var txt := lines[i]
+		var col := RED if (txt.contains("TORPEDO") or txt.contains("HAVE US") or txt.contains("COLLISION")) else PHOS
+		_text(Vector2(x, y), "> " + txt, 20, Color(col, a))
+		y += 26.0
+
+
+func _wide_bar(rect: Rect2, frac: float, col: Color, label: String, value: String) -> void:
+	_text(rect.position + Vector2(0, -8), label, 21, DIM)
+	_text(rect.position + Vector2(0, -8), value, 21, col, HORIZONTAL_ALIGNMENT_RIGHT, rect.size.x)
+	draw_rect(rect, Color(0.03, 0.12, 0.12))
+	draw_rect(Rect2(rect.position, Vector2(rect.size.x * clampf(frac, 0.0, 1.0), rect.size.y)), col)
+	draw_rect(rect, Color(GRID, 0.9), false, 2.0)
 
 
 func _draw_panel(rect: Rect2) -> void:

@@ -128,6 +128,24 @@ static func run() -> bool:
 		c.events.clear()
 	ok = _check("rival ping finds a silent boat close by", painted) and ok
 
+	# 4c. Headlights: silent running switches them off, and a lit boat is
+	# seen at close range however quiet it is.
+	var h := OceanSim.new(7)
+	h.pos = (h.rival["pos"] as Vector2) + Vector2(-70, -70)
+	ok = _check("headlights start on", h.lights) and ok
+	h.set_silent(true)
+	h.step_i = 1
+	ok = _check("silent running switches the headlights off", not h.lights) and ok
+	h.toggle_lights()
+	var lit_seen := false
+	for i in int(3.0 / DT):
+		h.step(DT)
+		for e in h.events:
+			if e["type"] == "hunted":
+				lit_seen = true
+		h.events.clear()
+	ok = _check("a lit boat is seen at close range even when silent", lit_seen) and ok
+
 	# 5. Sinking and respawn.
 	var d := OceanSim.new(7)
 	d.cargo = [100, 200]

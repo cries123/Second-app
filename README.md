@@ -47,6 +47,7 @@ godot --path . -- --join=127.0.0.1 --profile=second
 | Shift hurry | A / D rudder |
 | E use, hold E to work | Space active sonar ping |
 | Esc pause | R silent running |
+| | L headlights |
 | | F dock / undock |
 | | E leave the helm |
 
@@ -59,14 +60,16 @@ godot --path . -- --join=127.0.0.1 --profile=second
 5. Undock, get back to the buoy, dock, and send the cargo up from the dive bay.
 
 Running silent (red lighting) makes you very hard to hear but limits you to
-one-third speed. A torpedo hit opens a breach; find the spray and weld it
+one-third speed, and switches the headlights off. A lit boat can be seen at
+close range however quiet it is. A torpedo hit opens a breach; find the spray and weld it
 before the boat floods.
 
 ## What is in here
 
 - `game/sub.tscn`, `scripts/sub/` — the submarine game.
   - `ocean_sim.gd` — the world outside the hull (rocks, wrecks, rival AI, torpedoes, sonar), pure logic.
-  - `sonar_screen.gd` — the helm display.
+  - `sonar_screen.gd`, `gauge_panel.gd` — the sonar scope, read-outs and analog dials on the helm dash.
+  - `ocean_view.gd` — the trench drawn in 3D outside the windshield.
   - `sub_interior.gd` — the walkable interior, built in code.
   - `sub_game.gd` — ties it together: stations, leaks, HUD, audio, and co-op (the host owns the simulation; others mirror it).
   - `crew_avatar.gd` — other players as characters aboard.
@@ -94,6 +97,7 @@ godot --headless --path . res://game/sub.tscn -- --join=127.0.0.1 --nettest=idle
 
 - Boarding and stealing the rival's submarine.
 - Diving outside the hull; salvage is done from the winch console.
+- Depth: the ocean outside the windshield is all at one level, and wrecks are stand-in shapes you can pass through.
 - Weapons for the player, more than one rival.
 - Steam invites; friends currently join by address.
 - Save slots, settings menu, upgrades.

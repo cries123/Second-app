@@ -20,6 +20,8 @@ const DOCK_RANGE := 85.0
 ## A rival ping only gets a usable echo off us inside this range.
 const RIVAL_PING_RANGE := 450.0
 const HULL_RADIUS := 12.0
+## A lit boat can be seen by eye at close range, however quiet it is.
+const LIGHT_SEEN_RANGE := 140.0
 
 enum Rival { PATROL, INVESTIGATE, HUNT }
 
@@ -33,6 +35,7 @@ var speed := 0.0
 var step_i := 1
 var rudder := 0.0
 var silent := false
+var lights := true
 var hull := 100.0
 var flood := 0.0
 var salvaging := false
@@ -137,8 +140,16 @@ func set_silent(on: bool) -> void:
 	if silent == on:
 		return
 	silent = on
+	if on:
+		lights = false
 	say("RIGGED FOR SILENT RUNNING" if on else "SILENT RUNNING SECURED")
 	_event("silent", {"on": on})
+
+
+func toggle_lights() -> void:
+	lights = not lights
+	say("HEADLIGHTS ON" if lights else "HEADLIGHTS OFF")
+	_event("lights", {"on": lights})
 
 
 func max_speed_now() -> float:
@@ -288,6 +299,7 @@ func respawn() -> void:
 	sunk = false
 	hull = 100.0
 	flood = 0.0
+	lights = true
 	pos = buoy
 	heading = 0.0
 	speed = 0.0
@@ -358,7 +370,7 @@ func _step_rival(dt: float) -> void:
 	rival["ping_t"] -= dt
 
 	# Passive detection of the player.
-	if not sunk and dist < detect_radius():
+	if not sunk and (dist < detect_radius() or (lights and dist < LIGHT_SEEN_RANGE)):
 		rival["known_pos"] = pos
 		rival["known_t"] = 0.0
 		if rival["state"] != Rival.HUNT:
@@ -553,7 +565,7 @@ func get_state() -> Dictionary:
 	for b in bearings:
 		br.append([b["angle"], b["strength"], b["kind"], b["age"]])
 	return {
-		"t": time, "pos": pos, "hd": heading, "sp": speed, "st": step_i, "rd": rudder, "si": silent,
+		"t": time, "pos": pos, "hd": heading, "sp": speed, "st": step_i, "rd": rudder, "si": silent, "lt": lights,
 		"hull": hull, "fl": flood, "sv": salvaging, "dk": (docked["id"] if not docked.is_empty() else ""),
 		"cg": cargo, "pc": ping_cd, "sunk": sunk, "w": w,
 		"rv": [rival["pos"], rival["heading"], rival["speed"], rival["state"], rival["noise"]],
@@ -569,6 +581,7 @@ func set_state(d: Dictionary) -> void:
 	step_i = d["st"]
 	rudder = d["rd"]
 	silent = d["si"]
+	lights = d["lt"]
 	hull = d["hull"]
 	flood = d["fl"]
 	salvaging = d["sv"]

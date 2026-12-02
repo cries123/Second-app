@@ -10,7 +10,7 @@ extends Node3D
 ## Run:        godot --path . res://game/sub.tscn
 ## Host/join:  ... -- --host      |  ... -- --join=192.168.1.20
 ##             (add --profile=name to run two copies on one computer)
-## Stills:     ... -- --shot=control|helm|bay|flood|silent|crew --out=/abs/file.png --frames=30
+## Stills:     ... -- --shot=control|helm|bow|buoy|rock|bay|flood|silent|crew --out=/abs/file.png --frames=30
 ## Logic test: godot --headless --path . res://game/sub.tscn -- --selftest
 
 enum Mode { TITLE, WALK, HELM, PAUSED, SUNK }
@@ -29,8 +29,10 @@ var mode: int = Mode.TITLE
 var interior: SubInterior
 var player: PlayerFP
 var sim: OceanSim
-var sonar: SonarScreen
-var sonar_vp: SubViewport
+var sonar: SonarScreen        # read-out screen on the dash (also holds the dock hint)
+var scope: SonarScreen        # round sonar scope
+var gauges: GaugePanel        # analog dials, including the decibel meter
+var ocean: OceanView          # the trench outside the windshield
 var env: Environment
 
 # Interaction.
@@ -162,7 +164,7 @@ func _ready() -> void:
 
 
 func _setup_input() -> void:
-	for pair in [["silent", KEY_R], ["ping", KEY_SPACE], ["quit_game", KEY_Q]]:
+	for pair in [["silent", KEY_R], ["ping", KEY_SPACE], ["quit_game", KEY_Q], ["lights", KEY_L]]:
 		if not InputMap.has_action(pair[0]):
 			InputMap.add_action(pair[0])
 			var ev := InputEventKey.new()
@@ -221,18 +223,41 @@ func _build_environment() -> void:
 	add_child(we)
 
 
+func _dash_view(control: Control, px: Vector2i) -> ViewportTexture:
+	var vp := SubViewport.new()
+	vp.size = px
+	vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	vp.disable_3d = true
+	add_child(vp)
+	vp.add_child(control)
+	control.position = Vector2.ZERO
+	control.size = Vector2(px)
+	return vp.get_texture()
+
+
 func _build_sonar() -> void:
-	sonar_vp = SubViewport.new()
-	sonar_vp.size = Vector2i(1280, 800)
-	sonar_vp.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	sonar_vp.disable_3d = true
-	add_child(sonar_vp)
+	scope = SonarScreen.new()
+	scope.layout = "scope"
+	scope.font_scale = 1.5
+	interior.scope_mat.albedo_texture = _dash_view(scope, Vector2i(640, 640))
 	sonar = SonarScreen.new()
+	sonar.layout = "status"
+	interior.status_mat.albedo_texture = _dash_view(sonar, Vector2i(720, 520))
+	gauges = GaugePanel.new()
+	interior.gauge_mat.albedo_texture = _dash_view(gauges, Vector2i(720, 520))
+	ocean = OceanView.new()
+	add_child(ocean)
+	_bind_sim()
+
+
+## Points every display at the current simulation (it is replaced when
+## joining a host or leaving a session).
+func _bind_sim() -> void:
+	scope.sim = sim
 	sonar.sim = sim
-	sonar_vp.add_child(sonar)
-	sonar.position = Vector2.ZERO
-	sonar.size = Vector2(sonar_vp.size)
-	interior.monitor_mat.albedo_texture = sonar_vp.get_texture()
+	gauges.sim = sim
+	if ocean.built_seed != world_seed or ocean.root == null:
+		ocean.build(sim, world_seed)
 
 
 func _build_stations() -> void:
@@ -453,10 +478,10 @@ func _enter_helm() -> void:
 	player.global_position = Vector3(0.0, 0.05, -4.85)
 	player.yaw = 0.0
 	player.rotation.y = 0.0
-	player.cam.position.y = 1.36
-	player.cam.rotation = Vector3(deg_to_rad(5.0), 0.0, 0.0)
+	player.cam.position.y = 1.4
+	player.cam.rotation = Vector3(deg_to_rad(-10.0), 0.0, 0.0)
 	var tw := create_tween()
-	tw.tween_property(player.cam, "fov", 50.0, 0.35)
+	tw.tween_property(player.cam, "fov", 78.0, 0.35)
 	dot.visible = false
 	Sfx.play("click", -8.0)
 
@@ -533,6 +558,9 @@ func _helm_input(delta: float) -> void:
 			_helm_cmd("ping")
 	if Input.is_action_just_pressed("silent"):
 		_helm_cmd("silent")
+	if Input.is_action_just_pressed("lights"):
+		_helm_cmd("lights")
+		Sfx.play("click", -10.0)
 	if Input.is_action_just_pressed("vehicle"):
 		if sim.docked.is_empty() and sim.dock_candidate().is_empty():
 			Sfx.play("deny", -14.0)
@@ -877,6 +905,8 @@ func _update_presentation(delta: float) -> void:
 	interior.set_red(red_amount, pulse)
 	interior.set_cargo(sim.cargo.size())
 	interior.set_flood(sim.flood)
+	interior.set_headlights(sim.lights and not sim.sunk)
+	ocean.update(sim, delta)
 	player.wade = clampf(interior.water_height() / 0.9, 0.0, 1.0)
 	interior.throttle_lever.rotation.x = lerpf(interior.throttle_lever.rotation.x, deg_to_rad(-34.0 + sim.step_i * 17.0), delta * 8.0)
 	interior.winch_cable.visible = true
@@ -910,12 +940,11 @@ func _update_presentation(delta: float) -> void:
 		work.volume_db = -8.0 if holding else -80.0
 
 	# HUD text.
-	var obj := _objective()
-	sonar.objective = obj
-	lbl_objective.text = "" if mode == Mode.HELM else obj
+	lbl_objective.text = _objective()
 	if mode == Mode.HELM:
 		lbl_status.text = ""
-		lbl_prompt.text = ""
+		lbl_prompt.text = "W/S engine    A/D rudder    SPACE ping    R silent    L lights    F dock    E leave"
+		lbl_prompt.modulate = Color(0.7, 0.85, 0.82, 0.75)
 		bar_hold.visible = false
 	else:
 		lbl_status.text = "HULL %d%%    FLOOD %d%%\nCARGO %d/%d  (%s)\nBANKED %s" % [int(sim.hull), int(sim.flood * 100.0), sim.cargo.size(), OceanSim.CARGO_MAX, Game.money(sim.cargo_value()), Game.money(Game.banked)]
@@ -1084,7 +1113,7 @@ func _leave_session(msg: String) -> void:
 	my_work = ""
 	_placed = false
 	sim = OceanSim.new(world_seed)
-	sonar.sim = sim
+	_bind_sim()
 	fade.color.a = 0.0
 	_set_mode(Mode.TITLE)
 	lbl_net.text = msg
@@ -1095,7 +1124,7 @@ func net_welcome(seed_v: int, state: Dictionary, helm: int, leak_ids: Array, wor
 	world_seed = seed_v
 	sim = OceanSim.new(seed_v)
 	sim.set_state(state)
-	sonar.sim = sim
+	_bind_sim()
 	helm_peer = helm
 	working = work
 	for idx in leak_ids:
@@ -1238,6 +1267,8 @@ func _host_helm_cmd(peer: int, cmd: String, value: float) -> void:
 			sim.ping()
 		"silent":
 			sim.set_silent(not sim.silent)
+		"lights":
+			sim.toggle_lights()
 		"dock":
 			if not sim.docked.is_empty():
 				sim.undock()
@@ -1350,7 +1381,7 @@ func _setup_shot() -> void:
 	match shot:
 		"helm":
 			_enter_helm()
-			player.cam.fov = 50.0
+			player.cam.fov = 78.0
 		"bay":
 			player.global_position = Vector3(-0.2, 0.05, 5.6)
 			player.yaw = deg_to_rad(182.0)
@@ -1376,6 +1407,30 @@ func _setup_shot() -> void:
 				var av := CrewAvatar.create(i + 1, "Crew %d" % (i + 2))
 				av.set_pose(poses[i][0], poses[i][1], poses[i][2])
 				interior.add_child(av)
+		"buoy":
+			# At the helm at the start of a raid: the buoy tower dead ahead.
+			sim.pos = sim.buoy
+			sim.heading = 0.0
+			sim.speed = 0.0
+			sim.step_i = 1
+			sim.cargo.clear()
+			_enter_helm()
+			player.cam.fov = 78.0
+		"rock":
+			# At the helm, creeping up on a rock pinnacle in the headlights.
+			var rk: Dictionary = sim.rocks[4]
+			var rr: float = rk["r"]
+			sim.heading = deg_to_rad(40.0)
+			sim.pos = (rk["pos"] as Vector2) - OceanSim.fwd(sim.heading) * (rr + 30.0) + OceanSim.fwd(sim.heading + PI * 0.5) * (rr * 0.5)
+			sim.speed = 3.0
+			sim.step_i = 2
+			_enter_helm()
+			player.cam.fov = 78.0
+		"bow":
+			# Standing behind the helm seat, looking out through the glass.
+			player.global_position = Vector3(0.0, 0.05, -3.4)
+			player.yaw = 0.0
+			player.pitch = deg_to_rad(2.0)
 		"silent":
 			player.global_position = Vector3(1.0, 0.05, -0.6)
 			player.yaw = deg_to_rad(14.0)
@@ -1387,7 +1442,7 @@ func _setup_shot() -> void:
 			player.yaw = deg_to_rad(-12.0)
 			player.pitch = deg_to_rad(-4.0)
 	player.frozen = true
-	if shot != "helm":
+	if shot != "helm" and shot != "buoy" and shot != "rock":
 		player.rotation.y = player.yaw
 		player.cam.rotation = Vector3(player.pitch, 0, 0)
 	sim.events.clear()

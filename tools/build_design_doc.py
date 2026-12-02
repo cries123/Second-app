@@ -19,9 +19,10 @@ from reportlab.platypus.tableofcontents import TableOfContents
 ROOT = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..")
 OUT = os.path.join(ROOT, "docs", "Hulljack_Game_Design.pdf")
 IMG = os.path.join(ROOT, "docs", "img")
+CONCEPT = os.path.join(ROOT, "docs", "concepts")
 
 TITLE = "HULLJACK"
-VERSION = "Draft 0.6  ·  2 December 2026"
+VERSION = "Draft 0.8  ·  2 December 2026"
 
 NAVY = colors.HexColor("#0b1720")
 DEEP = colors.HexColor("#102a33")
@@ -214,6 +215,18 @@ def figure(name, caption, width=CONTENT_W):
     return KeepTogether([img, Spacer(1, 4), Paragraph(esc(caption), S["caption"])])
 
 
+def target(name, title, focus):
+    """A concept image with its title and the points it sets."""
+    w = CONTENT_W * 0.46
+    img = Image(os.path.join(CONCEPT, name), width=w, height=w * 781.0 / 1400.0)
+    text = [Paragraph("<b>%s</b>" % esc(title), S["h3"])] + [Paragraph(t, S["bullet"], bulletText="\u2022") for t in focus]
+    t = Table([[img, text]], colWidths=[w + 10, CONTENT_W - w - 10])
+    t.setStyle(TableStyle([("VALIGN", (0, 0), (-1, -1), "TOP"), ("LEFTPADDING", (0, 0), (-1, -1), 0),
+                           ("RIGHTPADDING", (0, 0), (-1, -1), 0), ("TOPPADDING", (0, 0), (-1, -1), 0),
+                           ("BOTTOMPADDING", (0, 0), (-1, -1), 10)]))
+    return KeepTogether([t])
+
+
 def figure_pair(a, b, caption):
     w = (CONTENT_W - 8) / 2.0
     t = Table([[Image(os.path.join(IMG, a), width=w, height=w * 9 / 16.0), Image(os.path.join(IMG, b), width=w, height=w * 9 / 16.0)]],
@@ -320,7 +333,9 @@ def build():
                       "<b>The helm</b> gets a windshield in the same view as its instruments, and controllable headlights (section 5). "
                       "<b>Accessibility:</b> a decibel meter, directional vibration indicators and sound captions show the noise that players would otherwise have to hear (section 6). "
                       "Draft 0.5 records as decided the co-op sharing and revive rules, what insurance returns, and visible headlights (section 23). "
-                      "Draft 0.6 updates the checklist: the co-op foundation (milestone M1) is now built."))
+                      "Draft 0.6 updates the checklist: the co-op foundation (milestone M1) is now built. "
+                      "Draft 0.7 adds six concept images as visual targets (section 19). "
+                      "Draft 0.8 marks the windshield helm, headlights and decibel dial as built in the prototype."))
     st.append(P("<b>Hulljack</b> is a first-person co-op extraction shooter set in a pitch-black ocean trench. "
                 "Crews of one to four take a submarine they own out of a drydock, find their way by sonar, dive onto wrecks for loot, "
                 "and fight or board rival crews. Whatever you get to an extraction buoy you keep, and that includes an enemy "
@@ -868,6 +883,47 @@ def build():
     ])
 
     # 19 -----------------------------------------------------------
+    st.append(H2("Visual targets"))
+    st.append(P("These concept images set the art direction: gritty, industrial and oppressive. They are targets for modelling and lighting, not screenshots of the game."))
+    st.append(target("target_helm.jpg", "The helm: windshield and instrument cluster", [
+        "A framed windshield over a dash of analog gauges, a round sonar scope and small screens, all in one view.",
+        "Headlight beams cut a short way into the water and catch drifting particles and rock.",
+        "Worn, labelled, repaired equipment; nothing clean or new.",
+    ]))
+    st.append(target("target_dive_suit.jpg", "The heavy dive suit", [
+        "Bulky, worn industrial steel. The face is always hidden behind an armoured helmet.",
+        "Characters are defined by their gear and their vulnerability, not by features.",
+        "Shoulder-mounted floodlights are the diver's only light outside the boat.",
+    ]))
+    st.append(target("target_dive_bay.jpg", "The dive bay and moon pool", [
+        "The hub for hauling loot and launching breach pods.",
+        "Practical, dim lighting against the dark, reflective surface of the pool.",
+        "Metal grating, exposed piping and a heavy winch dominate the room.",
+    ]))
+    st.append(target("target_buoy.jpg", "The extraction buoy", [
+        "A heavily mechanical structure with a bright, pulsing light.",
+        "The light cuts through marine snow and silt: a way out, and a signal to every other crew.",
+    ]))
+    st.append(target("target_vault_door.jpg", "The biolab vault door", [
+        "High-value wrecks must look different from player boats.",
+        "Heavy pressure doors, barnacles and glowing growth.",
+        "Active hazards in view, such as a patrolling security drone.",
+    ]))
+    st.append(target("target_leviathan.jpg", "The leviathan", [
+        "Rarely seen in full. A massive silhouette at the edge of the floodlights.",
+        "Scale and dread come from how it dwarfs the boat, not from detail.",
+    ]))
+    st.append(H3("How close each target can be built"))
+    st.append(table([
+        ["Target", "Buildable now in code", "Needs made or bought art"],
+        ["Helm", "Windshield, dash layout, working gauges and scope, headlight beams, particles, rock", "First-person hands on the controls; fine gauge detail"],
+        ["Dive suit", "Helmet lights and their beams", "The suit itself: a detailed, rigged character model"],
+        ["Dive bay", "Room layout, grating, lamps, red strips, signage, the pool surface, a blocky winch", "A detailed winch, lockers, hanging suits and clutter"],
+        ["Buoy", "Structure from simple shapes, pulsing light, cables, silt and particles", "A detailed model with wear"],
+        ["Vault door", "A door from simple shapes with hazard markings; a basic drone", "Barnacles, growth, glowing flora, a detailed drone"],
+        ["Leviathan", "Movement, silhouette at the light's edge, glow", "The creature model and its animation; the least detail needed of all six"],
+    ], [0.8, 2.5, 2.2]))
+
     st += H1("20. Game modes", "Ways to play")
     st.append(table([
         ["Mode", "Description", "Purpose"],
@@ -884,7 +940,7 @@ def build():
         "<b>Engine:</b> Godot 4, as used by the prototype. It handles the lighting, fog and reflections this look depends on.",
         "<b>Boats as rooms:</b> each submarine interior is simulated as its own stationary space, while the ocean tracks where the boats are. "
         "This avoids the hardest problem in vehicle games, players walking around inside a fast-moving object, and is how the prototype already works. "
-        "The view through the windshield is the ocean drawn around that room, which means the trench must exist as a full 3D scene; the prototype's ocean is still a flat chart.",
+        "The view through the windshield is the ocean drawn around that room. The prototype now draws rock, the buoy and stand-in wrecks outside the glass, all at one depth.",
         "<b>Networking for co-op:</b> one player's computer hosts the raid and friends join by Steam invite. The host's game decides what happens, which is fine among friends and needs no paid servers.",
         "<b>Networking for contested play:</b> dedicated servers that decide every outcome, so players cannot cheat by editing their own game.",
         "<b>Built in from the start:</b> multiplayer is the next thing added to the prototype, before more features. Every later feature has to work for several players, and adding that afterwards would mean rebuilding them.",
@@ -933,10 +989,10 @@ def build():
         ("Walkable submarine interior (control room, passage, dive bay)", "M0", "Built"),
         ("Helm: engine orders, rudder, docking", "M0", "Built"),
         ("Active and passive sonar on an in-world screen", "M0", "Built"),
-        ("Decibel meter on the helm and engineering consoles", "M1", "Partly: noise bar on the helm screen"),
+        ("Decibel meter on the helm and engineering consoles", "M1", "Built on the helm (analog dial); not on engineering"),
         ("Directional vibration indicators", "M1", "Not built"),
-        ("Helm windshield in the same view as the instruments", "M2", "Not built"),
-        ("Controllable headlights", "M2", "Not built"),
+        ("Helm windshield in the same view as the instruments", "M2", "Built, first pass"),
+        ("Controllable headlights", "M2", "Built; they switch off in silent running and can be seen"),
         ("Noise model and silent running with red lighting", "M0", "Built"),
         ("One rival boat: patrol, investigate, hunt", "M0", "Built (AI)"),
         ("Torpedoes that home on noise", "M0", "Built (rival only)"),

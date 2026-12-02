@@ -18,9 +18,11 @@ var k: BuildKit
 var rng := RandomNumberGenerator.new()
 
 # Things the game layer drives.
-var monitor: MeshInstance3D
-var monitor_mat: StandardMaterial3D
-var helm_cam_xform: Transform3D
+var scope_mat: StandardMaterial3D     # round sonar scope on the dash
+var status_mat: StandardMaterial3D    # read-out screen beside it
+var gauge_mat: StandardMaterial3D     # analog dials
+var headlights: Array[SpotLight3D] = []
+var headlight_lens: StandardMaterial3D
 var helm_point := Vector3(0, 0, -5.0)
 var salvage_point := Vector3(1.35, 0, 7.3)
 var salvage_screen_mat: StandardMaterial3D
@@ -127,7 +129,7 @@ func _build_shell() -> void:
 	_room(-PASS_W, PASS_W, Z_BH1, Z_BH2)
 	_room(-ROOM_W, ROOM_W, Z_BH2, Z_STERN)
 	# End caps.
-	k.box(Vector3(ROOM_W * 2.0 + 0.6, CEIL, 0.3), Vector3(0, CEIL * 0.5, Z_BOW - 0.15), _hull, true)
+	_build_bow()
 	k.box(Vector3(ROOM_W * 2.0 + 0.6, CEIL, 0.3), Vector3(0, CEIL * 0.5, Z_STERN + 0.15), _hull, true)
 	_bulkhead(Z_BH1, ROOM_W, "CONTROL")
 	_bulkhead(Z_BH2, ROOM_W, "BERTHING")
@@ -141,6 +143,133 @@ func _build_shell() -> void:
 		var z := rng.randf_range(Z_BOW + 0.8, Z_STERN - 0.8)
 		var hw := PASS_W if (z > Z_BH1 and z < Z_BH2) else ROOM_W
 		k.stain(Vector3(side * hw, rng.randf_range(1.2, 2.2), z), Vector3(rng.randf_range(0.6, 1.2), 0.5, rng.randf_range(1.2, 2.0)), Vector3(0, 0, 90), 0.85)
+
+
+func _display(size: Vector2, pos: Vector3, tilt_deg: float, parent: Node3D) -> StandardMaterial3D:
+	# A screen on the dash showing a SubViewport; the game assigns the texture.
+	var m := StandardMaterial3D.new()
+	m.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
+	m.albedo_color = Color(1.15, 1.15, 1.15)
+	var q := QuadMesh.new()
+	q.size = size
+	var mi := MeshInstance3D.new()
+	mi.mesh = q
+	mi.material_override = m
+	mi.position = pos
+	mi.rotation_degrees.x = tilt_deg
+	mi.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	parent.add_child(mi)
+	return m
+
+
+## The front of the boat: a framed windshield over an instrument dash, laid
+## out so the helmsman sees the water and the instruments in one view.
+func _build_bow() -> void:
+	var wz := Z_BOW - 0.15
+	var sill := 1.12
+	var head := 2.22
+	var half := 1.9
+	var outer := ROOM_W + 0.3
+	k.box(Vector3(outer * 2.0, sill, 0.3), Vector3(0, sill * 0.5, wz), _hull)
+	k.box(Vector3(outer * 2.0, CEIL - head, 0.3), Vector3(0, (CEIL + head) * 0.5, wz), _hull)
+	for side in [-1.0, 1.0]:
+		k.box(Vector3(outer - half, head - sill, 0.3), Vector3(side * (half + outer) * 0.5, (sill + head) * 0.5, wz), _hull)
+		# Mullions splitting the glass into three panes, and the side trim.
+		k.box(Vector3(0.1, head - sill, 0.36), Vector3(side * 0.66, (sill + head) * 0.5, wz), _frame)
+		k.box(Vector3(0.1, head - sill + 0.2, 0.36), Vector3(side * (half + 0.03), (sill + head) * 0.5, wz), _frame)
+	k.box(Vector3(half * 2.0 + 0.2, 0.1, 0.36), Vector3(0, sill - 0.03, wz), _frame)
+	k.box(Vector3(half * 2.0 + 0.2, 0.1, 0.36), Vector3(0, head + 0.03, wz), _frame)
+	var glass := StandardMaterial3D.new()
+	glass.albedo_color = Color(0.5, 0.72, 0.78, 0.09)
+	glass.transparency = BaseMaterial3D.TRANSPARENCY_ALPHA
+	glass.roughness = 0.3
+	glass.metallic_specular = 0.08
+	k.box(Vector3(half * 2.0, head - sill, 0.04), Vector3(0, (sill + head) * 0.5, wz), glass, false, null, false)
+	k.collider(Vector3(outer * 2.0, CEIL, 0.3), Vector3(0, CEIL * 0.5, wz))
+
+	# Headlights on the hull outside, low at each corner of the windshield.
+	headlight_lens = Mats.emissive_unique(Color(1.0, 0.93, 0.78), 8.0)
+	for side in [-1.0, 1.0]:
+		var hp := Vector3(side * 1.62, 1.0, Z_BOW - 0.62)
+		k.cyl(0.24, 0.5, hp, Vector3(0, 0, 1), k.metal(Color(0.2, 0.19, 0.17), 0.5))
+		var lens := k.cyl(0.19, 0.04, hp + Vector3(0, 0, -0.27), Vector3(0, 0, 1), headlight_lens)
+		lens.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		var spot := SpotLight3D.new()
+		spot.light_color = Color(1.0, 0.92, 0.76)
+		spot.light_energy = 16.0
+		spot.spot_range = 48.0
+		spot.spot_angle = 24.0
+		spot.spot_attenuation = 0.7
+		spot.shadow_enabled = true
+		spot.light_volumetric_fog_energy = 1.5
+		spot.position = hp + Vector3(0, 0, -0.35)
+		spot.rotation_degrees = Vector3(-2.0, side * -5.0, 0)
+		add_child(spot)
+		headlights.append(spot)
+
+	# Dash: a cabinet under the sill with an instrument face leaning back
+	# toward the seat.
+	k.box(Vector3(half * 2.0 + 0.3, sill - 0.04, 0.5), Vector3(0, (sill - 0.04) * 0.5, Z_BOW + 0.25), _dark, true)
+	k.box(Vector3(half * 2.0 + 0.3, 0.5, 0.36), Vector3(0, 0.25, Z_BOW + 0.66), _dark, true)
+	var face := Node3D.new()
+	face.position = Vector3(0, 0.84, Z_BOW + 0.69)
+	face.rotation_degrees.x = -24.0
+	add_child(face)
+	k.box(Vector3(half * 2.0 + 0.2, 0.74, 0.05), Vector3(0, 0, -0.03), k.metal(Color(0.09, 0.09, 0.095), 0.5, 0.8), false, face)
+	gauge_mat = _display(Vector2(0.86, 0.62), Vector3(-0.84, 0, 0.004), 0.0, face)
+	scope_mat = _display(Vector2(0.62, 0.62), Vector3(0.0, 0, 0.004), 0.0, face)
+	status_mat = _display(Vector2(0.86, 0.62), Vector3(0.84, 0, 0.004), 0.0, face)
+	# Bezels, so the instruments sit in the panel instead of floating on it.
+	var bezel := k.metal(Color(0.16, 0.15, 0.14), 0.45, 0.9)
+	for inst in [[-0.84, 0.86], [0.0, 0.62], [0.84, 0.86]]:
+		var cx: float = inst[0]
+		var w: float = inst[1]
+		k.box(Vector3(w + 0.07, 0.035, 0.03), Vector3(cx, 0.325, 0.012), bezel, false, face)
+		k.box(Vector3(w + 0.07, 0.035, 0.03), Vector3(cx, -0.325, 0.012), bezel, false, face)
+		k.box(Vector3(0.035, 0.69, 0.03), Vector3(cx - w * 0.5 - 0.018, 0, 0.012), bezel, false, face)
+		k.box(Vector3(0.035, 0.69, 0.03), Vector3(cx + w * 0.5 + 0.018, 0, 0.012), bezel, false, face)
+	# Small auxiliary screens at the ends of the dash.
+	for side in [-1.0, 1.0]:
+		var aux := MeshInstance3D.new()
+		var aq := QuadMesh.new()
+		aq.size = Vector2(0.42, 0.5)
+		aux.mesh = aq
+		aux.material_override = k.screen_material(60 + int(side), Color(1.0, 0.62, 0.16) if side < 0.0 else Color(0.35, 0.7, 1.0), 2.0)
+		aux.position = Vector3(side * 1.62, 0.02, 0.004)
+		aux.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+		face.add_child(aux)
+	_glow(Vector3(0, 1.0, Z_BOW + 1.4), Color(0.3, 1.0, 0.85), 0.45, 3.2)
+
+	# Engine telegraph on a pedestal to starboard of the seat, yoke on a column.
+	k.box(Vector3(0.26, 0.62, 0.3), Vector3(0.62, 0.31, -5.3), _dark)
+	throttle_lever = Node3D.new()
+	throttle_lever.position = Vector3(0.62, 0.62, -5.3)
+	add_child(throttle_lever)
+	k.cyl(0.018, 0.2, Vector3(0, 0.1, 0), Vector3(0, 1, 0), k.metal(Color(0.5, 0.5, 0.52), 0.3), throttle_lever)
+	var knob := MeshInstance3D.new()
+	var sp := SphereMesh.new()
+	sp.radius = 0.04
+	sp.height = 0.08
+	knob.mesh = sp
+	knob.material_override = Mats.solid(Color(0.7, 0.1, 0.08), 0.4)
+	knob.position = Vector3(0, 0.21, 0)
+	throttle_lever.add_child(knob)
+	k.cyl(0.03, 0.66, Vector3(0, 0.33, -5.42), Vector3(0, 1, 0), _dark)
+	var yoke := MeshInstance3D.new()
+	var tor := TorusMesh.new()
+	tor.inner_radius = 0.15
+	tor.outer_radius = 0.185
+	yoke.mesh = tor
+	yoke.material_override = _dark
+	yoke.rotation_degrees.x = 62.0
+	yoke.position = Vector3(0, 0.7, -5.38)
+	add_child(yoke)
+
+
+func set_headlights(on: bool) -> void:
+	for h in headlights:
+		h.visible = on
+	headlight_lens.emission_energy_multiplier = 8.0 if on else 0.05
 
 
 # ------------------------------------------------------------------ rooms
@@ -189,63 +318,12 @@ func _valve(pos: Vector3, yaw: float, color: Color) -> void:
 
 
 func _build_control_room() -> void:
-	# Main sonar display on the forward bulkhead.
-	var mz := Z_BOW + 0.12
-	k.box(Vector3(2.2, 1.44, 0.2), Vector3(0, 1.56, Z_BOW + 0.1), _dark)
-	monitor = MeshInstance3D.new()
-	var q := QuadMesh.new()
-	q.size = Vector2(2.0, 1.25)
-	monitor.mesh = q
-	monitor_mat = StandardMaterial3D.new()
-	monitor_mat.shading_mode = BaseMaterial3D.SHADING_MODE_UNSHADED
-	monitor_mat.albedo_color = Color(1.25, 1.25, 1.25)
-	monitor.material_override = monitor_mat
-	monitor.position = Vector3(0, 1.56, mz + 0.09)
-	monitor.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-	add_child(monitor)
-	_glow(Vector3(0, 1.5, Z_BOW + 0.9), Color(0.3, 1.0, 0.85), 0.9, 4.5)
-
-	# Helm console under the display.
-	k.box(Vector3(2.3, 0.86, 0.6), Vector3(0, 0.43, Z_BOW + 0.36), _dark, true)
-	var top := k.box(Vector3(2.3, 0.05, 0.62), Vector3(0, 0.93, Z_BOW + 0.5), k.metal(Color(0.1, 0.105, 0.11), 0.4, 0.8))
-	top.rotation_degrees.x = 16.0
-	var keys := k.box(Vector3(0.7, 0.02, 0.32), Vector3(-0.62, 0.975, Z_BOW + 0.56), k.screen_material(5, Color(0.3, 1.0, 0.85), 2.0), false, null, false)
-	keys.rotation_degrees.x = 16.0
-	var keys2 := k.box(Vector3(0.5, 0.02, 0.32), Vector3(0.72, 0.975, Z_BOW + 0.56), k.screen_material(6, Color(1.0, 0.7, 0.2), 2.0), false, null, false)
-	keys2.rotation_degrees.x = 16.0
-	# Engine telegraph lever.
-	throttle_lever = Node3D.new()
-	throttle_lever.position = Vector3(0.18, 0.96, Z_BOW + 0.58)
-	add_child(throttle_lever)
-	k.cyl(0.018, 0.16, Vector3(0, 0.08, 0), Vector3(0, 1, 0), k.metal(Color(0.5, 0.5, 0.52), 0.3), throttle_lever)
-	var knob := MeshInstance3D.new()
-	var sp := SphereMesh.new()
-	sp.radius = 0.04
-	sp.height = 0.08
-	knob.mesh = sp
-	knob.material_override = Mats.solid(Color(0.7, 0.1, 0.08), 0.4)
-	knob.position = Vector3(0, 0.17, 0)
-	throttle_lever.add_child(knob)
-	# Steering yoke.
-	var yoke := MeshInstance3D.new()
-	var tor := TorusMesh.new()
-	tor.inner_radius = 0.15
-	tor.outer_radius = 0.185
-	yoke.mesh = tor
-	yoke.material_override = _dark
-	yoke.rotation_degrees.x = 78.0
-	yoke.position = Vector3(-0.12, 1.0, Z_BOW + 0.72)
-	add_child(yoke)
-	k.cyl(0.02, 0.12, Vector3(-0.12, 0.96, Z_BOW + 0.66), Vector3(0, 1, 0), _dark)
-
-	# Helm seat.
+	# Helm seat. The dash and windshield it faces are built in _build_bow().
 	var seat_z := -4.75
 	k.cyl(0.05, 0.42, Vector3(0, 0.21, seat_z), Vector3(0, 1, 0), _dark)
 	k.box(Vector3(0.5, 0.08, 0.48), Vector3(0, 0.46, seat_z), Mats.solid(Color(0.12, 0.1, 0.08), 0.8))
 	k.box(Vector3(0.48, 0.6, 0.08), Vector3(0, 0.78, seat_z + 0.24), Mats.solid(Color(0.12, 0.1, 0.08), 0.8))
 	k.collider(Vector3(0.5, 0.9, 0.5), Vector3(0, 0.45, seat_z))
-	var cam_pos := Vector3(0, 1.36, seat_z - 0.1)
-	helm_cam_xform = Transform3D(Basis.IDENTITY, cam_pos).looking_at(Vector3(0, 1.5, Z_BOW + 0.2), Vector3.UP)
 	helm_point = Vector3(0, 0, seat_z + 0.55)
 
 	# Side stations: ballast and trim to port, engineering to starboard.
@@ -277,7 +355,6 @@ func _build_control_room() -> void:
 	k.prop("utility_box_01", Vector3(ROOM_W - 0.32, 0, -5.4), -90, 0.9)
 	k.collider(Vector3(0.5, 1.0, 0.5), Vector3(ROOM_W - 0.32, 0.5, -5.4))
 	k.stencil("SILENCE ON DECK", Vector3(-ROOM_W + 0.012, 2.05, -5.3), Vector3(0, 90, 0), Color(0.8, 0.3, 0.2, 0.7), 44, 0.004)
-	k.stencil("HELM", Vector3(0, 2.38, Z_BOW + 0.012), Vector3.ZERO, Color(0.8, 0.78, 0.68, 0.7), 48, 0.004)
 
 
 func _build_passage() -> void:
